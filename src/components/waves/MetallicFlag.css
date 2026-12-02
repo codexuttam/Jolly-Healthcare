@@ -1,0 +1,198 @@
+/* ==========================================================================
+   JollyRx Signature Animated Metallic Flag Fabric
+   Polished platinum sheet floating in controlled airflow.
+   ========================================================================== */
+
+.metallic-flag-root {
+  pointer-events: none;
+  user-select: none;
+  position: absolute;
+  overflow: visible;
+  z-index: 0;
+}
+
+/* Primary Hero Placement — Strictly in right half of hero, extending past right viewport edge */
+.metallic-flag-hero {
+  top: 6%;
+  right: -4vw;
+  width: 54vw;
+  max-width: 820px;
+  min-width: 420px;
+  height: 370px;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.35) 12%,
+    #000000 28%,
+    #000000 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.35) 12%,
+    #000000 28%,
+    #000000 100%
+  );
+}
+
+/* Secondary Lower Homepage Fabric — Wider, flatter horizontal flow */
+.metallic-flag-secondary {
+  bottom: -18px;
+  right: -4vw;
+  width: 84vw;
+  max-width: 1320px;
+  height: 185px;
+  opacity: 0.88;
+}
+
+.metallic-flag-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+/* Coordinated subtle depth motion across fabric layers */
+@keyframes flagFoldFloatPrimary {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(-4px, 5px, 0);
+  }
+}
+
+@keyframes flagFoldFloatSecondary {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(6px, -4px, 0);
+  }
+}
+
+@keyframes flagLightSweepAcross {
+  0% {
+    transform: translateX(-380px);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  82% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(1380px);
+    opacity: 0;
+  }
+}
+
+@keyframes flagCrimsonGlint {
+  0% {
+    stroke-dashoffset: 1350;
+    opacity: 0.25;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dashoffset: -1350;
+    opacity: 0.25;
+  }
+}
+
+.metallic-flag-fold-layer {
+  animation: flagFoldFloatPrimary 17s ease-in-out infinite;
+  will-change: transform;
+}
+
+.metallic-flag-crest-layer {
+  animation: flagFoldFloatSecondary 19s ease-in-out infinite;
+  will-change: transform;
+}
+
+.metallic-flag-sheen-band {
+  animation: flagLightSweepAcross 10s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.metallic-flag-sheen-band-secondary {
+  animation: flagLightSweepAcross 12s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  animation-delay: -4.5s;
+  will-change: transform, opacity;
+}
+
+.metallic-flag-crimson-glint {
+  stroke-dasharray: 165 1185;
+  stroke-dashoffset: 1350;
+  animation: flagCrimsonGlint 14s ease-in-out infinite;
+}
+
+.metallic-flag-crimson-glint-secondary {
+  stroke-dasharray: 135 1215;
+  stroke-dashoffset: 1350;
+  animation: flagCrimsonGlint 18s ease-in-out infinite;
+  animation-delay: -5s;
+}
+
+/* Tablet */
+@media (max-width: 1024px) {
+  .metallic-flag-hero {
+    top: 4%;
+    right: -6vw;
+    width: 48vw;
+    min-width: 320px;
+    height: 260px;
+    opacity: 0.85;
+  }
+
+  .metallic-flag-secondary {
+    width: 92vw;
+    height: 145px;
+  }
+
+  .metallic-flag-tablet-simplify {
+    opacity: 0.45;
+  }
+}
+
+/* Mobile — Compact upper-right ribbon that stays completely clear of headline text */
+@media (max-width: 640px) {
+  .metallic-flag-hero {
+    top: 0;
+    right: -10vw;
+    width: 68vw;
+    min-width: 0;
+    height: 115px;
+    opacity: 0.48;
+  }
+
+  .metallic-flag-secondary {
+    width: 108vw;
+    right: -6vw;
+    height: 110px;
+    opacity: 0.6;
+  }
+
+  .metallic-flag-mobile-hide {
+    display: none;
+  }
+}
+
+/* Respect user reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .metallic-flag-fold-layer,
+  .metallic-flag-crest-layer,
+  .metallic-flag-sheen-band,
+  .metallic-flag-sheen-band-secondary,
+  .metallic-flag-crimson-glint,
+  .metallic-flag-crimson-glint-secondary {
+    animation: none !important;
+  }
+}

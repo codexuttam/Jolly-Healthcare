@@ -11,7 +11,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { PublicLayout } from '../components/layout/PublicLayout';
-import { HeroMetallicWaves } from '../components/waves/HeroMetallicWaves';
+import { MetallicFlag } from '../components/waves/MetallicFlag';
 import { SectionMetallicWaves } from '../components/waves/SectionMetallicWaves';
 import { FormulationCard } from '../components/catalog/FormulationCard';
 import { RFQModal } from '../components/rfq/RFQModal';
@@ -110,9 +110,9 @@ export function Home() {
 
   return (
     <PublicLayout>
-      {/* EDITORIAL ASYMMETRIC HERO WITH BRUSHED CHROME RIBBONS */}
+      {/* EDITORIAL ASYMMETRIC HERO WITH SIGNATURE ANIMATED METALLIC FLAG */}
       <section className="relative overflow-hidden bg-[#FFFFFF] border-b border-[#DDE0E4]">
-        <HeroMetallicWaves />
+        <MetallicFlag variant="hero" />
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-16 lg:pt-28 lg:pb-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
@@ -278,7 +278,7 @@ export function Home() {
         id="privacy-architecture"
         className="relative overflow-hidden bg-[#F4F5F6] py-20 scroll-mt-20"
       >
-        <SectionMetallicWaves flipped />
+        <MetallicFlag variant="secondary" />
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
