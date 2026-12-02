@@ -90,12 +90,11 @@ export function PlantVault() {
       subtitle="Authenticated manufacturer registry with explicit confidential vs. public field boundaries"
     >
       <div className="space-y-6">
-        {/* Field classification legend & Add action */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-lg bg-[#151F34] border border-[#5BAEE7]/25">
-          <div className="flex flex-wrap items-center gap-3 text-xs text-[#A8B5C9]">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-md bg-[#FFFFFF] border border-[#DDE0E4]">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-[#656D78]">
             <FieldVisibilityBadge visibility="confidential" />
             <span>Never leaves internal vault or admin API</span>
-            <span className="hidden sm:inline text-[#5BAEE7]/40">|</span>
+            <span className="hidden sm:inline text-[#DDE0E4]">|</span>
             <FieldVisibilityBadge visibility="public" />
             <span>Eligible for sanitized catalog synchronization</span>
           </div>
@@ -106,17 +105,16 @@ export function PlantVault() {
               setEditingPlant(null);
               setModalOpen(true);
             }}
-            className="btn-primary inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm shrink-0"
+            className="btn-primary inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm shrink-0"
           >
             <Plus className="w-4 h-4" />
             Add Plant
           </button>
         </div>
 
-        {/* Search & Filters */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
           <div className="lg:col-span-6 relative">
-            <Search className="w-4 h-4 text-[#74849E] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#656D78] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
@@ -157,15 +155,14 @@ export function PlantVault() {
           </div>
         </div>
 
-        {/* Data Table */}
         {loading ? (
-          <div className="py-20 flex items-center justify-center gap-3 text-sm text-[#A8B5C9]">
-            <Loader2 className="w-5 h-5 text-[#35BDF2] animate-spin" />
+          <div className="py-20 flex items-center justify-center gap-3 text-sm text-[#656D78]">
+            <Loader2 className="w-5 h-5 text-[#B51226] animate-spin" />
             <span>Loading Plant Vault records...</span>
           </div>
         ) : error ? (
-          <div className="surface-panel p-6 flex items-start gap-3 text-sm text-rose-200">
-            <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+          <div className="surface-panel p-6 flex items-start gap-3 text-sm text-[#A80F20]">
+            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         ) : (
@@ -173,24 +170,24 @@ export function PlantVault() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[1040px]">
                 <thead>
-                  <tr className="bg-[#151F34] border-b border-[#5BAEE7]/20 text-[11px] font-semibold uppercase tracking-wider text-[#A8B5C9]">
+                  <tr className="bg-[#F4F5F6] border-b border-[#E8EAED] text-[11px] font-semibold uppercase tracking-wider text-[#656D78]">
                     <th className="py-3.5 px-4">
-                      <span className="inline-flex items-center gap-1 text-[#F09BF0]">
+                      <span className="inline-flex items-center gap-1 text-[#A80F20]">
                         <Lock className="w-3 h-3" /> Real Plant Name
                       </span>
                     </th>
                     <th className="py-3.5 px-4">
-                      <span className="inline-flex items-center gap-1 text-[#F09BF0]">
+                      <span className="inline-flex items-center gap-1 text-[#A80F20]">
                         <Lock className="w-3 h-3" /> Factory Address
                       </span>
                     </th>
                     <th className="py-3.5 px-4">
-                      <span className="inline-flex items-center gap-1 text-[#F09BF0]">
+                      <span className="inline-flex items-center gap-1 text-[#A80F20]">
                         <Lock className="w-3 h-3" /> License Number
                       </span>
                     </th>
                     <th className="py-3.5 px-4">
-                      <span className="inline-flex items-center gap-1 text-[#48C9E8]">
+                      <span className="inline-flex items-center gap-1 text-[#171B22]">
                         <Globe className="w-3 h-3" /> Masked Node ID
                       </span>
                     </th>
@@ -202,10 +199,10 @@ export function PlantVault() {
                     <th className="py-3.5 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#5BAEE7]/15 text-xs">
+                <tbody className="divide-y divide-[#E8EAED] text-xs">
                   {filtered.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="py-10 text-center text-[#A8B5C9]">
+                      <td colSpan={10} className="py-10 text-center text-[#656D78]">
                         No matching plant records found.
                       </td>
                     </tr>
@@ -213,30 +210,33 @@ export function PlantVault() {
                     filtered.map((plant) => (
                       <tr
                         key={plant.id}
-                        className="hover:bg-[#22314B]/40 transition-colors"
+                        className="hover:bg-[#F4F5F6] transition-colors"
                       >
-                        <td className="py-3.5 px-4 font-semibold text-[#F7F9FC]">
+                        <td className="py-3.5 px-4 font-semibold text-[#171B22]">
                           {plant.realPlantName}
                         </td>
-                        <td className="py-3.5 px-4 text-[#A8B5C9] max-w-[220px] truncate" title={plant.factoryAddress}>
+                        <td
+                          className="py-3.5 px-4 text-[#656D78] max-w-[220px] truncate"
+                          title={plant.factoryAddress}
+                        >
                           {plant.factoryAddress}
                         </td>
-                        <td className="py-3.5 px-4 font-mono text-[#F7F9FC] whitespace-nowrap">
+                        <td className="py-3.5 px-4 font-mono text-[#171B22] whitespace-nowrap">
                           {plant.licenseNumber}
                         </td>
-                        <td className="py-3.5 px-4 font-mono font-bold text-[#35BDF2] whitespace-nowrap">
+                        <td className="py-3.5 px-4 font-mono font-bold text-[#B51226] whitespace-nowrap">
                           {plant.nodeId}
                         </td>
-                        <td className="py-3.5 px-4 font-medium text-[#F7F9FC] whitespace-nowrap">
+                        <td className="py-3.5 px-4 font-medium text-[#171B22] whitespace-nowrap">
                           {plant.molecule}
                         </td>
-                        <td className="py-3.5 px-4 text-[#A8B5C9] whitespace-nowrap">
+                        <td className="py-3.5 px-4 text-[#656D78] whitespace-nowrap">
                           {plant.dosageForm}
                         </td>
-                        <td className="py-3.5 px-4 text-[#A8B5C9] whitespace-nowrap">
+                        <td className="py-3.5 px-4 text-[#656D78] whitespace-nowrap">
                           {plant.certification}
                         </td>
-                        <td className="py-3.5 px-4 text-[#F7F9FC] whitespace-nowrap">
+                        <td className="py-3.5 px-4 text-[#171B22] whitespace-nowrap">
                           {formatUnits(plant.moq)}
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
@@ -247,7 +247,7 @@ export function PlantVault() {
                             <button
                               type="button"
                               onClick={() => setViewingPlant(plant)}
-                              className="p-1.5 rounded-md text-[#A8B5C9] hover:text-[#35BDF2] hover:bg-[#151F34] border border-transparent hover:border-[#5BAEE7]/25"
+                              className="p-1.5 rounded text-[#656D78] hover:text-[#B51226] hover:bg-[#E8EAED] border border-transparent hover:border-[#DDE0E4]"
                               title="View Details"
                               aria-label={`View details for ${plant.nodeId}`}
                             >
@@ -259,7 +259,7 @@ export function PlantVault() {
                                 setEditingPlant(plant);
                                 setModalOpen(true);
                               }}
-                              className="p-1.5 rounded-md text-[#A8B5C9] hover:text-[#35BDF2] hover:bg-[#151F34] border border-transparent hover:border-[#5BAEE7]/25"
+                              className="p-1.5 rounded text-[#656D78] hover:text-[#B51226] hover:bg-[#E8EAED] border border-transparent hover:border-[#DDE0E4]"
                               title="Edit Plant"
                               aria-label={`Edit ${plant.nodeId}`}
                             >

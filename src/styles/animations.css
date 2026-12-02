@@ -1,0 +1,124 @@
+/* ==========================================================================
+   JollyRx Luxury Clinical Technology — Motion System
+   Background chrome animations: slow, architectural (8s–20s).
+   UI micro-interactions: crisp, restrained (180ms–350ms).
+   ========================================================================== */
+
+@keyframes chromeDriftA {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(-10px, 6px, 0);
+  }
+}
+
+@keyframes chromeDriftB {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(9px, -5px, 0);
+  }
+}
+
+@keyframes platinumSweep {
+  0% {
+    stroke-dashoffset: 1600;
+  }
+  100% {
+    stroke-dashoffset: -1600;
+  }
+}
+
+@keyframes crimsonSweep {
+  0% {
+    stroke-dashoffset: 1800;
+    opacity: 0.2;
+  }
+  25% {
+    opacity: 0.62;
+  }
+  75% {
+    opacity: 0.62;
+  }
+  100% {
+    stroke-dashoffset: -1800;
+    opacity: 0.2;
+  }
+}
+
+@keyframes topEdgeMetallicPass {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(110%);
+  }
+}
+
+@keyframes modalEntrance {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.chrome-layer-a {
+  animation: chromeDriftA 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.chrome-layer-b {
+  animation: chromeDriftB 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.chrome-sheen-fast {
+  stroke-dasharray: 210 1390;
+  stroke-dashoffset: 1600;
+  animation: platinumSweep 9.5s linear infinite;
+}
+
+.chrome-sheen-slow {
+  stroke-dasharray: 180 1420;
+  stroke-dashoffset: 1600;
+  animation: platinumSweep 11.5s linear infinite;
+  animation-delay: -4s;
+}
+
+.chrome-crimson-sweep {
+  stroke-dasharray: 120 1680;
+  stroke-dashoffset: 1800;
+  animation: crimsonSweep 14s ease-in-out infinite;
+}
+
+.chrome-crimson-sweep-slow {
+  stroke-dasharray: 95 1705;
+  stroke-dashoffset: 1800;
+  animation: crimsonSweep 17s ease-in-out infinite;
+  animation-delay: -6.5s;
+}
+
+.modal-enter {
+  animation: modalEntrance 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chrome-layer-a,
+  .chrome-layer-b,
+  .chrome-sheen-fast,
+  .chrome-sheen-slow,
+  .chrome-crimson-sweep,
+  .chrome-crimson-sweep-slow,
+  .modal-enter {
+    animation: none !important;
+    transition: none !important;
+  }
+}

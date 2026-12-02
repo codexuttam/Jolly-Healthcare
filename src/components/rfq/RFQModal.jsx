@@ -37,9 +37,7 @@ export function RFQModal({ isOpen, formulation, onClose }) {
   useEffect(() => {
     if (!isOpen) return undefined;
     function onKeyDown(e) {
-      if (e.key === 'Escape' && !submitting) {
-        onClose();
-      }
+      if (e.key === 'Escape' && !submitting) onClose();
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -69,7 +67,8 @@ export function RFQModal({ isOpen, formulation, onClose }) {
     if (!trimmedQty) {
       errors.targetQuantity = 'Target quantity is required.';
     } else if (!Number.isInteger(parsedQty) || parsedQty <= 0) {
-      errors.targetQuantity = 'Target quantity must be a positive whole number greater than zero.';
+      errors.targetQuantity =
+        'Target quantity must be a positive whole number greater than zero.';
     }
 
     return errors;
@@ -94,9 +93,7 @@ export function RFQModal({ isOpen, formulation, onClose }) {
       });
       setConfirmation(response);
     } catch (err) {
-      if (err.fieldErrors) {
-        setFieldErrors(err.fieldErrors);
-      }
+      if (err.fieldErrors) setFieldErrors(err.fieldErrors);
       setSubmitError(
         err.message ||
           'Unable to submit your quotation request right now. Please try again.'
@@ -108,25 +105,27 @@ export function RFQModal({ isOpen, formulation, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#080D18]/80 backdrop-blur-sm overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#171B22]/50 backdrop-blur-[2px] overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="rfq-modal-title"
     >
-      <div className="relative w-full max-w-lg gradient-border-card shadow-elevated overflow-hidden my-auto">
-        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[#5BAEE7]/20 bg-[#151F34]">
+      <div className="modal-enter relative w-full max-w-lg bg-[#FFFFFF] border border-[#DDE0E4] rounded-lg shadow-modal overflow-hidden my-auto">
+        <div className="h-[3px] w-full bg-gradient-to-r from-[#A80F20] via-[#B51226] to-[#D52C40]" />
+
+        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[#E8EAED] bg-[#F4F5F6]">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#35BDF2]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B51226]">
               <ShieldCheck className="w-3.5 h-3.5" strokeWidth={2} />
               Direct B2B Quotation Request
             </span>
             <h2
               id="rfq-modal-title"
-              className="mt-1 text-lg font-bold text-[#F7F9FC]"
+              className="mt-1 text-lg font-semibold text-[#171B22]"
             >
               Request Manufacturing Quote
             </h2>
-            <p className="mt-0.5 text-xs text-[#A8B5C9]">
+            <p className="mt-0.5 text-xs text-[#656D78]">
               {formulation.molecule} — {formulation.dosageForm} ({formulation.certification})
             </p>
           </div>
@@ -134,7 +133,7 @@ export function RFQModal({ isOpen, formulation, onClose }) {
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="p-1.5 rounded-lg text-[#A8B5C9] hover:text-[#F7F9FC] hover:bg-[#22314B] transition-colors disabled:opacity-50"
+            className="p-1.5 rounded-md text-[#656D78] hover:text-[#171B22] hover:bg-[#E8EAED]/60 transition-colors disabled:opacity-50"
             aria-label="Close quotation modal"
           >
             <X className="w-5 h-5" />
@@ -144,40 +143,40 @@ export function RFQModal({ isOpen, formulation, onClose }) {
         <div className="p-6">
           {confirmation ? (
             <div className="space-y-5">
-              <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-400/35 flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+              <div className="p-4 rounded-md bg-[#F4F5F6] border border-[#DDE0E4] border-l-2 border-l-[#B51226] flex items-start gap-3">
+                <CheckCircle2 className="w-5 h-5 text-[#B51226] shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <h3 className="text-sm font-semibold text-[#F7F9FC]">
+                  <h3 className="text-sm font-semibold text-[#171B22]">
                     Quotation Request Confirmed
                   </h3>
-                  <p className="text-sm text-[#A8B5C9] leading-relaxed">
+                  <p className="text-sm text-[#656D78] leading-relaxed">
                     {confirmation.message}
                   </p>
                 </div>
               </div>
 
-              <div className="p-4 rounded-lg bg-[#151F34] border border-[#5BAEE7]/25 space-y-2.5 text-xs">
+              <div className="p-4 rounded-md bg-[#F4F5F6] border border-[#E8EAED] space-y-2.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-[#A8B5C9]">RFQ Reference</span>
-                  <span className="font-mono font-semibold text-[#35BDF2]">
+                  <span className="text-[#656D78]">RFQ Reference</span>
+                  <span className="font-mono font-semibold text-[#B51226]">
                     {confirmation.rfqId}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#A8B5C9]">Masked Node ID</span>
-                  <span className="font-mono font-semibold text-[#F7F9FC]">
+                  <span className="text-[#656D78]">Selected Node ID</span>
+                  <span className="font-mono font-semibold text-[#171B22]">
                     {confirmation.nodeId}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#A8B5C9]">Target Quantity</span>
-                  <span className="font-medium text-[#F7F9FC]">
+                  <span className="text-[#656D78]">Target Quantity</span>
+                  <span className="font-semibold text-[#171B22]">
                     {formatUnits(targetQuantity)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between pt-2 border-t border-[#5BAEE7]/15">
-                  <span className="text-[#A8B5C9]">Backend Routing</span>
-                  <span className="font-medium text-[#C4A1FF]">
+                <div className="flex items-center justify-between pt-2 border-t border-[#E8EAED]">
+                  <span className="text-[#656D78]">Backend Routing</span>
+                  <span className="font-medium text-[#171B22]">
                     {confirmation.syncedToZoho
                       ? 'Zoho Creator (Live)'
                       : 'Local Prototype Store (Zoho Credentials Not Configured)'}
@@ -189,7 +188,7 @@ export function RFQModal({ isOpen, formulation, onClose }) {
                 <button
                   type="button"
                   onClick={onClose}
-                  className="btn-primary px-5 py-2.5 rounded-lg text-sm"
+                  className="btn-primary px-5 py-2.5 rounded-md text-sm"
                 >
                   Done
                 </button>
@@ -200,12 +199,12 @@ export function RFQModal({ isOpen, formulation, onClose }) {
               <div>
                 <label
                   htmlFor="rfq-node-id"
-                  className="flex items-center justify-between text-xs font-medium text-[#A8B5C9] mb-1.5"
+                  className="flex items-center justify-between text-xs font-medium text-[#171B22] mb-1.5"
                 >
-                  <span>Masked Node ID</span>
-                  <span className="inline-flex items-center gap-1 text-[11px] text-[#48C9E8]">
-                    <Lock className="w-3 h-3" />
-                    Auto-assigned &amp; Read-only
+                  <span>Selected Node ID</span>
+                  <span className="inline-flex items-center gap-1 text-[11px] text-[#656D78]">
+                    <Lock className="w-3 h-3 text-[#B51226]" />
+                    Auto-populated &amp; Read-only
                   </span>
                 </label>
                 <input
@@ -214,16 +213,16 @@ export function RFQModal({ isOpen, formulation, onClose }) {
                   value={formulation.nodeId}
                   readOnly
                   tabIndex={-1}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#151F34] border border-[#35BDF2]/40 text-sm font-mono font-semibold text-[#35BDF2] cursor-not-allowed select-all"
+                  className="w-full px-3.5 py-2.5 rounded-md bg-[#E8EAED] border border-[#C8CDD3] text-sm font-mono font-bold text-[#B51226] cursor-not-allowed select-all"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="rfq-buyer-name"
-                  className="block text-xs font-medium text-[#A8B5C9] mb-1.5"
+                  className="block text-xs font-medium text-[#171B22] mb-1.5"
                 >
-                  Buyer Name <span className="text-[#DB4DDB]">*</span>
+                  Buyer Name <span className="text-[#B51226]">*</span>
                 </label>
                 <input
                   id="rfq-buyer-name"
@@ -237,22 +236,22 @@ export function RFQModal({ isOpen, formulation, onClose }) {
                   }}
                   placeholder="Enter your full name"
                   className={`input-field w-full px-3.5 py-2.5 text-sm ${
-                    fieldErrors.buyerName ? 'border-rose-400/70' : ''
+                    fieldErrors.buyerName ? 'border-[#B51226]' : ''
                   }`}
                   autoComplete="name"
                   required
                 />
                 {fieldErrors.buyerName && (
-                  <p className="mt-1.5 text-xs text-rose-300">{fieldErrors.buyerName}</p>
+                  <p className="mt-1.5 text-xs text-[#B51226]">{fieldErrors.buyerName}</p>
                 )}
               </div>
 
               <div>
                 <label
                   htmlFor="rfq-buyer-email"
-                  className="block text-xs font-medium text-[#A8B5C9] mb-1.5"
+                  className="block text-xs font-medium text-[#171B22] mb-1.5"
                 >
-                  Email Address <span className="text-[#DB4DDB]">*</span>
+                  Email Address <span className="text-[#B51226]">*</span>
                 </label>
                 <input
                   id="rfq-buyer-email"
@@ -266,25 +265,25 @@ export function RFQModal({ isOpen, formulation, onClose }) {
                   }}
                   placeholder="procurement@company.com"
                   className={`input-field w-full px-3.5 py-2.5 text-sm ${
-                    fieldErrors.buyerEmail ? 'border-rose-400/70' : ''
+                    fieldErrors.buyerEmail ? 'border-[#B51226]' : ''
                   }`}
                   autoComplete="email"
                   required
                 />
                 {fieldErrors.buyerEmail && (
-                  <p className="mt-1.5 text-xs text-rose-300">{fieldErrors.buyerEmail}</p>
+                  <p className="mt-1.5 text-xs text-[#B51226]">{fieldErrors.buyerEmail}</p>
                 )}
               </div>
 
               <div>
                 <label
                   htmlFor="rfq-target-quantity"
-                  className="flex items-center justify-between text-xs font-medium text-[#A8B5C9] mb-1.5"
+                  className="flex items-center justify-between text-xs font-medium text-[#171B22] mb-1.5"
                 >
                   <span>
-                    Target Quantity (units) <span className="text-[#DB4DDB]">*</span>
+                    Target Quantity (units) <span className="text-[#B51226]">*</span>
                   </span>
-                  <span className="text-[11px] text-[#74849E]">
+                  <span className="text-[11px] text-[#656D78]">
                     Declared MOQ: {formatUnits(formulation.moq)}
                   </span>
                 </label>
@@ -302,19 +301,19 @@ export function RFQModal({ isOpen, formulation, onClose }) {
                   }}
                   placeholder="Enter required batch quantity"
                   className={`input-field w-full px-3.5 py-2.5 text-sm ${
-                    fieldErrors.targetQuantity ? 'border-rose-400/70' : ''
+                    fieldErrors.targetQuantity ? 'border-[#B51226]' : ''
                   }`}
                   required
                 />
                 {fieldErrors.targetQuantity && (
-                  <p className="mt-1.5 text-xs text-rose-300">
+                  <p className="mt-1.5 text-xs text-[#B51226]">
                     {fieldErrors.targetQuantity}
                   </p>
                 )}
               </div>
 
               {submitError && (
-                <div className="flex items-start gap-2.5 p-3.5 rounded-lg bg-rose-500/15 border border-rose-400/35 text-xs text-rose-200">
+                <div className="flex items-start gap-2.5 p-3.5 rounded-md bg-[#B51226]/8 border border-[#B51226]/30 text-xs text-[#A80F20]">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{submitError}</span>
                 </div>
@@ -325,14 +324,14 @@ export function RFQModal({ isOpen, formulation, onClose }) {
                   type="button"
                   onClick={onClose}
                   disabled={submitting}
-                  className="btn-secondary px-4 py-2.5 rounded-lg text-sm"
+                  className="btn-secondary px-4 py-2.5 rounded-md text-sm"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="btn-primary inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm"
+                  className="btn-primary inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md text-sm"
                 >
                   {submitting ? (
                     <>

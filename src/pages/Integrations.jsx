@@ -62,23 +62,22 @@ export function Integrations() {
       subtitle="Server-side OAuth 2.0 readiness, Creator-to-Commerce sanitization, and RFQ routing status"
     >
       {loading ? (
-        <div className="py-20 flex items-center justify-center gap-3 text-sm text-[#A8B5C9]">
-          <Loader2 className="w-5 h-5 text-[#35BDF2] animate-spin" />
+        <div className="py-20 flex items-center justify-center gap-3 text-sm text-[#656D78]">
+          <Loader2 className="w-5 h-5 text-[#B51226] animate-spin" />
           <span>Inspecting server-side integration status...</span>
         </div>
       ) : error && !status ? (
-        <div className="surface-panel p-6 flex items-start gap-3 text-sm text-rose-200">
-          <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+        <div className="surface-panel p-6 flex items-start gap-3 text-sm text-[#A80F20]">
+          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Active Mode Banner */}
-          <div className="gradient-border-card p-6 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="surface-panel p-6 border-t-2 border-t-[#B51226] flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1.5">
-              <div className="flex items-center gap-2.5">
-                <GitBranch className="w-5 h-5 text-[#35BDF2]" />
-                <h2 className="text-base font-bold text-[#F7F9FC]">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <GitBranch className="w-5 h-5 text-[#B51226]" />
+                <h2 className="text-base font-semibold text-[#171B22]">
                   Active Integration Runtime
                 </h2>
                 <StatusBadge
@@ -90,10 +89,10 @@ export function Integrations() {
                   }
                 />
               </div>
-              <p className="text-xs text-[#A8B5C9] max-w-2xl leading-relaxed">
+              <p className="text-xs text-[#656D78] max-w-2xl leading-relaxed">
                 {status.zoho.activeMode === 'zoho-live'
                   ? 'Server-side Zoho OAuth 2.0 credentials are active. Outbound Creator and Commerce requests execute against your configured Zoho data center.'
-                  : 'No live Zoho API credentials are set on the server. All catalog reads, RFQ submissions, and sync tests operate transparently against the local prototype datastore — no live Zoho API calls are simulated as successful.'}
+                  : 'No live Zoho API credentials are configured on the server. All catalog reads, RFQ submissions, and sync checks operate transparently against the local prototype datastore — no live Zoho API calls are simulated as successful.'}
               </p>
             </div>
 
@@ -101,7 +100,7 @@ export function Integrations() {
               type="button"
               onClick={handleRunSync}
               disabled={syncing}
-              className="btn-primary inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm shrink-0"
+              className="btn-primary inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md text-sm shrink-0"
             >
               {syncing ? (
                 <>
@@ -120,48 +119,49 @@ export function Integrations() {
           </div>
 
           {error && (
-            <div className="p-4 rounded-lg bg-rose-500/15 border border-rose-400/35 flex items-start gap-2.5 text-xs text-rose-200">
+            <div className="p-4 rounded-md bg-[#B51226]/8 border border-[#B51226]/30 flex items-start gap-2.5 text-xs text-[#A80F20]">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Flow A & Flow B Cards */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="surface-panel p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs font-semibold text-[#35BDF2]">
+                <span className="font-mono text-xs font-bold text-[#B51226]">
                   FLOW A
                 </span>
                 <FieldVisibilityBadge visibility="public" />
               </div>
-              <h3 className="text-base font-bold text-[#F7F9FC] flex items-center gap-2">
-                Zoho Creator <ArrowRight className="w-4 h-4 text-[#A16CF2]" /> Zoho Commerce
+              <h3 className="text-base font-semibold text-[#171B22] flex items-center gap-2">
+                Zoho Creator <ArrowRight className="w-4 h-4 text-[#B51226]" /> Zoho Commerce
               </h3>
-              <p className="text-xs text-[#A8B5C9] leading-relaxed">
+              <p className="text-xs text-[#656D78] leading-relaxed">
                 Reads published records from the internal Zoho Creator Plant Vault, strips
                 all confidential attributes via{' '}
-                <code className="font-mono text-[#48C9E8]">toPublicFormulation()</code>,
-                and publishes only the five approved fields to Zoho Commerce Store API v1.
+                <code className="font-mono font-semibold text-[#171B22]">
+                  toPublicFormulation()
+                </code>
+                , and publishes only the five approved fields to Zoho Commerce Store API v1.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                <div className="p-3 rounded-lg bg-[#10182A] border border-[#35BDF2]/25">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#48C9E8] mb-2">
-                    <Globe className="w-3.5 h-3.5" /> Approved Outbound Fields
+                <div className="p-3 rounded-md bg-[#F4F5F6] border border-[#E8EAED]">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#171B22] mb-2">
+                    <Globe className="w-3.5 h-3.5 text-[#B51226]" /> Approved Outbound Fields
                   </div>
-                  <ul className="space-y-1 text-xs font-mono text-[#F7F9FC]">
+                  <ul className="space-y-1 text-xs font-mono text-[#171B22]">
                     {status.approvedPublicFields.map((f) => (
                       <li key={f}>{f}</li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="p-3 rounded-lg bg-[#10182A] border border-[#DB4DDB]/25">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#F09BF0] mb-2">
+                <div className="p-3 rounded-md bg-[#F4F5F6] border border-[#DDE0E4]">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#A80F20] mb-2">
                     <Lock className="w-3.5 h-3.5" /> Physically Stripped
                   </div>
-                  <ul className="space-y-1 text-xs font-mono text-[#A8B5C9]">
+                  <ul className="space-y-1 text-xs font-mono text-[#656D78]">
                     {status.restrictedConfidentialFields.map((f) => (
                       <li key={f}>{f}</li>
                     ))}
@@ -172,27 +172,34 @@ export function Integrations() {
 
             <div className="surface-panel p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs font-semibold text-[#A16CF2]">
+                <span className="font-mono text-xs font-bold text-[#B51226]">
                   FLOW B
                 </span>
-                <StatusBadge status="New" label="Server-Side Webhook / API" />
+                <StatusBadge status="local-demo" label="Server-Side API" />
               </div>
-              <h3 className="text-base font-bold text-[#F7F9FC] flex items-center gap-2">
-                Public Storefront <ArrowRight className="w-4 h-4 text-[#35BDF2]" /> Zoho Creator
+              <h3 className="text-base font-semibold text-[#171B22] flex items-center gap-2">
+                Public Storefront <ArrowRight className="w-4 h-4 text-[#B51226]" /> Zoho Creator
               </h3>
-              <p className="text-xs text-[#A8B5C9] leading-relaxed">
+              <p className="text-xs text-[#656D78] leading-relaxed">
                 Public RFQ submissions POST to our server-side endpoint{' '}
-                <code className="font-mono text-[#48C9E8]">POST /api/public/rfqs</code>,
-                which validates fields, prevents duplicate requests, and writes to Zoho
-                Creator API v2.1 (<code className="font-mono text-[#F7F9FC]">RFQ_Inquiries</code>)
-                keyed by <code className="font-mono text-[#35BDF2]">Masked_Node_ID</code>.
+                <code className="font-mono font-semibold text-[#171B22]">
+                  POST /api/public/rfqs
+                </code>
+                , which validates fields, prevents duplicate requests, and writes to Zoho
+                Creator API v2.1 (
+                <code className="font-mono font-semibold text-[#171B22]">RFQ_Inquiries</code>
+                ) keyed by{' '}
+                <code className="font-mono font-semibold text-[#B51226]">
+                  Masked_Node_ID
+                </code>
+                .
               </p>
 
-              <div className="p-3 rounded-lg bg-[#10182A] border border-[#5BAEE7]/20 space-y-1.5 text-xs">
-                <div className="font-semibold text-[#F7F9FC]">
+              <div className="p-3 rounded-md bg-[#F4F5F6] border border-[#E8EAED] space-y-1.5 text-xs">
+                <div className="font-semibold text-[#171B22]">
                   Required Zoho OAuth 2.0 Scopes
                 </div>
-                <div className="font-mono text-[11px] text-[#A8B5C9] space-y-1">
+                <div className="font-mono text-[11px] text-[#656D78] space-y-1">
                   <div>ZohoCreator.form.CREATE</div>
                   <div>ZohoCreator.report.READ</div>
                   <div>ZohoCreator.report.UPDATE</div>
@@ -203,15 +210,14 @@ export function Integrations() {
             </div>
           </div>
 
-          {/* Dry-Run / Sync Result Preview */}
           {lastSyncResult && (
             <div className="surface-panel p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold text-[#F7F9FC]">
+                  <h3 className="text-sm font-semibold text-[#171B22]">
                     Latest Flow A Execution Output
                   </h3>
-                  <p className="text-xs text-[#A8B5C9] mt-0.5">{lastSyncResult.message}</p>
+                  <p className="text-xs text-[#656D78] mt-0.5">{lastSyncResult.message}</p>
                 </div>
                 <StatusBadge
                   status={lastSyncResult.mode}
@@ -225,11 +231,11 @@ export function Integrations() {
 
               {lastSyncResult.previewPayloads && (
                 <div>
-                  <div className="text-xs font-medium text-[#A8B5C9] mb-2">
+                  <div className="text-xs font-medium text-[#656D78] mb-2">
                     Sanitized Outbound Payload Preview ({lastSyncResult.publishedCount}{' '}
                     published formulations — zero confidential fields included):
                   </div>
-                  <pre className="p-4 rounded-lg bg-[#10182A] border border-[#5BAEE7]/20 text-[11px] font-mono text-[#48C9E8] overflow-x-auto max-h-72">
+                  <pre className="p-4 rounded-md bg-[#F4F5F6] border border-[#DDE0E4] text-[11px] font-mono text-[#171B22] overflow-x-auto max-h-72">
                     {JSON.stringify(lastSyncResult.previewPayloads, null, 2)}
                   </pre>
                 </div>
@@ -237,16 +243,16 @@ export function Integrations() {
             </div>
           )}
 
-          {/* Server Environment Variable Readiness */}
           <div className="surface-panel p-6 space-y-4">
             <div>
-              <h3 className="text-sm font-bold text-[#F7F9FC]">
+              <h3 className="text-sm font-semibold text-[#171B22]">
                 Server-Side Environment Variable Checklist
               </h3>
-              <p className="text-xs text-[#A8B5C9] mt-0.5">
+              <p className="text-xs text-[#656D78] mt-0.5">
                 Boolean presence check only. Secret values are never serialized to the
-                browser. Configure these variables in <code className="font-mono">.env</code>{' '}
-                using <code className="font-mono">.env.example</code>.
+                browser. Configure these variables in{' '}
+                <code className="font-mono text-[#171B22]">.env</code> using{' '}
+                <code className="font-mono text-[#171B22]">.env.example</code>.
               </p>
             </div>
 
@@ -254,18 +260,18 @@ export function Integrations() {
               {Object.entries(status.zoho.envChecks).map(([key, isSet]) => (
                 <div
                   key={key}
-                  className="p-3 rounded-lg bg-[#10182A] border border-[#5BAEE7]/20 flex items-center justify-between gap-2"
+                  className="p-3 rounded-md bg-[#F4F5F6] border border-[#E8EAED] flex items-center justify-between gap-2"
                 >
-                  <span className="font-mono text-[11px] text-[#F7F9FC] truncate">
+                  <span className="font-mono text-[11px] text-[#171B22] truncate">
                     {key}
                   </span>
                   {isSet ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300 shrink-0">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Set
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#171B22] shrink-0">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#B51226]" /> Set
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-[11px] text-[#74849E] shrink-0">
-                      <XCircle className="w-3.5 h-3.5" /> Missing
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[#656D78] shrink-0">
+                      <XCircle className="w-3.5 h-3.5 text-[#AEB4BC]" /> Missing
                     </span>
                   )}
                 </div>
@@ -273,29 +279,28 @@ export function Integrations() {
             </div>
           </div>
 
-          {/* Sync Log History */}
           {status.syncHistory && status.syncHistory.length > 0 && (
             <div className="surface-panel p-6 space-y-3">
-              <h3 className="text-sm font-bold text-[#F7F9FC]">
+              <h3 className="text-sm font-semibold text-[#171B22]">
                 Recent Synchronization Events
               </h3>
-              <div className="divide-y divide-[#5BAEE7]/15 text-xs">
+              <div className="divide-y divide-[#E8EAED] text-xs">
                 {status.syncHistory.map((entry) => (
                   <div
                     key={entry.id}
                     className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                   >
                     <div>
-                      <span className="font-semibold text-[#F7F9FC]">{entry.flow}</span>
-                      <span className="mx-2 text-[#5BAEE7]/40">|</span>
-                      <span className="text-[#A8B5C9]">{entry.message}</span>
+                      <span className="font-semibold text-[#171B22]">{entry.flow}</span>
+                      <span className="mx-2 text-[#DDE0E4]">|</span>
+                      <span className="text-[#656D78]">{entry.message}</span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <StatusBadge
                         status={entry.mode}
                         label={entry.syncedToZoho ? 'Zoho Live' : 'Local Dry-Run'}
                       />
-                      <span className="text-[#74849E]">
+                      <span className="text-[#656D78]">
                         {formatDateTime(entry.timestamp)}
                       </span>
                     </div>

@@ -54,28 +54,31 @@ export function AdminFormulations() {
       subtitle="Control which masked formulations are exposed to the public storefront"
     >
       {loading ? (
-        <div className="py-20 flex items-center justify-center gap-3 text-sm text-[#A8B5C9]">
-          <Loader2 className="w-5 h-5 text-[#35BDF2] animate-spin" />
+        <div className="py-20 flex items-center justify-center gap-3 text-sm text-[#656D78]">
+          <Loader2 className="w-5 h-5 text-[#B51226] animate-spin" />
           <span>Loading formulation projections...</span>
         </div>
       ) : error ? (
-        <div className="surface-panel p-6 flex items-start gap-3 text-sm text-rose-200">
-          <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+        <div className="surface-panel p-6 flex items-start gap-3 text-sm text-[#A80F20]">
+          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
       ) : (
         <div className="space-y-5">
-          <div className="p-4 rounded-lg bg-[#151F34] border border-[#5BAEE7]/25 flex flex-wrap items-center justify-between gap-3 text-xs text-[#A8B5C9]">
+          <div className="p-4 rounded-md bg-[#FFFFFF] border border-[#DDE0E4] flex flex-wrap items-center justify-between gap-3 text-xs text-[#656D78]">
             <div className="flex items-center gap-2">
               <FieldVisibilityBadge visibility="public" />
               <span>
                 Only the 5 approved fields shown below are returned by{' '}
-                <code className="font-mono text-[#35BDF2]">/api/public/formulations</code>.
+                <code className="font-mono font-semibold text-[#171B22]">
+                  /api/public/formulations
+                </code>
+                .
               </span>
             </div>
             <Link
               to="/catalog"
-              className="inline-flex items-center gap-1.5 text-[#35BDF2] hover:text-[#48C9E8] font-medium"
+              className="inline-flex items-center gap-1.5 text-[#B51226] hover:text-[#A80F20] font-semibold"
             >
               Open Public Catalog
               <ExternalLink className="w-3.5 h-3.5" />
@@ -86,48 +89,48 @@ export function AdminFormulations() {
             {plants.map((plant) => (
               <div
                 key={plant.id}
-                className="gradient-border-card p-5 flex flex-col justify-between space-y-4"
+                className="formulation-card p-5 flex flex-col justify-between space-y-4"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-sm font-bold text-[#35BDF2]">
+                    <span className="font-mono text-sm font-bold text-[#B51226]">
                       {plant.nodeId}
                     </span>
                     <StatusBadge status={plant.publicationStatus} />
                   </div>
 
-                  <h3 className="mt-3 text-lg font-bold text-[#F7F9FC]">
+                  <h3 className="mt-3 text-lg font-semibold text-[#171B22]">
                     {plant.molecule}
                   </h3>
 
                   <dl className="mt-4 space-y-2 text-xs">
                     <div className="flex justify-between">
-                      <dt className="text-[#A8B5C9]">Dosage Form</dt>
-                      <dd className="font-medium text-[#F7F9FC]">{plant.dosageForm}</dd>
+                      <dt className="text-[#656D78]">Dosage Form</dt>
+                      <dd className="font-medium text-[#171B22]">{plant.dosageForm}</dd>
                     </div>
                     <div className="flex justify-between">
-                      <dt className="text-[#A8B5C9]">Certification</dt>
-                      <dd className="font-medium text-[#F7F9FC]">
+                      <dt className="text-[#656D78]">Certification</dt>
+                      <dd className="font-medium text-[#171B22]">
                         {plant.certification}
                       </dd>
                     </div>
                     <div className="flex justify-between">
-                      <dt className="text-[#A8B5C9]">MOQ</dt>
-                      <dd className="font-medium text-[#F7F9FC]">
+                      <dt className="text-[#656D78]">MOQ</dt>
+                      <dd className="font-medium text-[#171B22]">
                         {formatUnits(plant.moq)}
                       </dd>
                     </div>
                   </dl>
                 </div>
 
-                <div className="pt-4 border-t border-[#5BAEE7]/20 flex items-center justify-between gap-2">
+                <div className="pt-4 border-t border-[#E8EAED] flex items-center justify-between gap-2">
                   <button
                     type="button"
                     disabled={updatingId === plant.id}
                     onClick={() => togglePublish(plant)}
-                    className="btn-secondary flex-1 py-2 px-3 rounded-lg text-xs inline-flex items-center justify-center gap-1.5"
+                    className="btn-secondary flex-1 py-2 px-3 rounded-md text-xs inline-flex items-center justify-center gap-1.5"
                   >
-                    <Globe className="w-3.5 h-3.5 text-[#48C9E8]" />
+                    <Globe className="w-3.5 h-3.5 text-[#B51226]" />
                     {plant.publicationStatus === 'Published'
                       ? 'Unpublish'
                       : 'Publish to Catalog'}

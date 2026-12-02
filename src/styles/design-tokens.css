@@ -1,0 +1,34 @@
+:root {
+  /* Base — Porcelain & Platinum */
+  --porcelain-white: #f4f5f6;
+  --pure-white: #ffffff;
+  --soft-silver: #e8eaed;
+  --platinum: #d5d8dd;
+  --brushed-chrome: #aeb4bc;
+
+  /* Text — Graphite Hierarchy */
+  --graphite: #252a32;
+  --deep-graphite: #171b22;
+  --secondary-text: #656d78;
+  --muted-text: #9299a3;
+
+  /* Accent — Restrained Deep Crimson */
+  --deep-crimson: #a80f20;
+  --primary-crimson: #b51226;
+  --light-crimson: #d52c40;
+  --soft-red-surface: #f8e9eb;
+
+  /* Borders */
+  --border-primary: #dde0e4;
+  --border-secondary: #c8cdd3;
+
+  /* Gradients */
+  --gradient-crimson: linear-gradient(135deg, #a80f20 0%, #b51226 60%, #c91c31 100%);
+  --gradient-top-sheen: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.92) 45%,
+    rgba(213, 216, 221, 0.85) 60%,
+    transparent 100%
+  );
+}

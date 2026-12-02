@@ -10,72 +10,73 @@ import { formatUnits } from '../../utils/formatters';
 
 export function FormulationCard({ formulation, onRequestQuote }) {
   return (
-    <article className="gradient-border-card flex flex-col justify-between p-6 shadow-card">
+    <article className="formulation-card flex flex-col justify-between p-6">
       <div>
-        <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#5BAEE7]/20">
-          <div>
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-[#A8B5C9]">
-              Masked Node ID
-            </span>
-            <span className="mt-1 inline-block font-mono text-base font-bold tracking-wide text-[#35BDF2]">
-              {formulation.nodeId}
-            </span>
-          </div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-[#151F34] text-[#48C9E8] border border-[#35BDF2]/30">
-            <ShieldCheck className="w-3.5 h-3.5" strokeWidth={2} />
+        <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#E8EAED]">
+          <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#F8E9EB] font-mono text-xs font-semibold tracking-wide text-[#A80F20]">
+            {formulation.nodeId}
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#252A32]">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#A80F20]" strokeWidth={1.6} />
             {formulation.certification}
           </span>
         </div>
 
         <div className="mt-5">
-          <h3 className="text-xl font-bold text-[#F7F9FC] tracking-tight">
+          <h3 className="text-xl font-semibold text-[#171B22] tracking-tight">
             {formulation.molecule}
           </h3>
-          <p className="mt-1 text-xs text-[#A8B5C9]">
-            Fictional prototype formulation record. Manufacturer identity masked.
+          <p className="mt-1 text-xs text-[#656D78]">
+            Masked CDMO capability — fictional demonstration record.
           </p>
         </div>
 
-        <dl className="mt-5 grid grid-cols-2 gap-3">
-          <div className="p-3 rounded-lg bg-[#151F34] border border-[#5BAEE7]/20">
-            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-[#A8B5C9]">
-              <Layers className="w-3.5 h-3.5 text-[#A16CF2]" strokeWidth={2} />
+        <dl className="mt-5 divide-y divide-[#E8EAED] border-y border-[#E8EAED] text-xs">
+          <div className="py-3 flex items-center justify-between">
+            <dt className="inline-flex items-center gap-2 text-[#656D78]">
+              <Layers className="w-3.5 h-3.5 text-[#9299A3]" strokeWidth={1.6} />
               Dosage Form
             </dt>
-            <dd className="mt-1 text-sm font-semibold text-[#F7F9FC]">
-              {formulation.dosageForm}
-            </dd>
+            <dd className="font-medium text-[#171B22]">{formulation.dosageForm}</dd>
           </div>
 
-          <div className="p-3 rounded-lg bg-[#151F34] border border-[#5BAEE7]/20">
-            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-[#A8B5C9]">
-              <Package className="w-3.5 h-3.5 text-[#48C9E8]" strokeWidth={2} />
+          <div className="py-3 flex items-center justify-between">
+            <dt className="inline-flex items-center gap-2 text-[#656D78]">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#9299A3]" strokeWidth={1.6} />
+              Certification
+            </dt>
+            <dd className="font-medium text-[#171B22]">{formulation.certification}</dd>
+          </div>
+
+          <div className="py-3 flex items-center justify-between">
+            <dt className="inline-flex items-center gap-2 text-[#656D78]">
+              <Package className="w-3.5 h-3.5 text-[#9299A3]" strokeWidth={1.6} />
               MOQ
             </dt>
-            <dd className="mt-1 text-sm font-semibold text-[#F7F9FC]">
+            <dd className="font-medium text-[#171B22]">
               {formatUnits(formulation.moq)}
             </dd>
           </div>
         </dl>
       </div>
 
-      <div className="mt-6 pt-5 border-t border-[#5BAEE7]/20 flex items-center gap-3">
+      <div className="mt-6 flex items-center gap-2.5">
         <button
           type="button"
           onClick={() => onRequestQuote(formulation)}
-          className="btn-primary flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm"
+          className="btn-primary flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded text-sm"
         >
-          <FileText className="w-4 h-4" strokeWidth={2} />
+          <FileText className="w-4 h-4" strokeWidth={1.75} />
           Request Quote
         </button>
 
         <Link
           to={`/catalog/${encodeURIComponent(formulation.nodeId)}`}
-          className="btn-secondary inline-flex items-center justify-center p-2.5 rounded-lg text-[#A8B5C9] hover:text-[#35BDF2]"
+          className="btn-secondary inline-flex items-center justify-center p-2.5 rounded text-[#656D78] hover:text-[#A80F20]"
           aria-label={`View formulation details for ${formulation.nodeId}`}
-          title="View Details"
+          title="View Specifications"
         >
-          <ArrowUpRight className="w-4 h-4" strokeWidth={2} />
+          <ArrowUpRight className="w-4 h-4" strokeWidth={1.75} />
         </Link>
       </div>
     </article>

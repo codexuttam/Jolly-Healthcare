@@ -1,96 +1,42 @@
+@import './design-tokens.css';
+@import './animations.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --bg-main: #10182a;
-  --bg-secondary: #151f34;
-  --bg-card: #19263d;
-  --bg-elevated: #22314b;
-  --text-primary: #f7f9fc;
-  --text-secondary: #a8b5c9;
-  --accent-blue: #35bdf2;
-  --accent-cyan: #48c9e8;
-  --accent-violet: #a16cf2;
-  --accent-magenta: #db4ddb;
-  --border-subtle: rgba(91, 174, 231, 0.25);
-}
-
 @layer base {
   html {
     scroll-behavior: smooth;
-    background-color: var(--bg-main);
-    color: var(--text-primary);
-    font-family: 'Inter', 'Manrope', system-ui, -apple-system, sans-serif;
+    background-color: var(--porcelain-white);
+    color: var(--graphite);
+    font-family: 'Manrope', 'Inter', system-ui, -apple-system, sans-serif;
   }
 
   body {
-    background-color: var(--bg-main);
-    color: var(--text-primary);
+    background-color: var(--porcelain-white);
+    color: var(--graphite);
     min-height: 100vh;
   }
 }
 
-/* Subtle technical grid & radial glow for Hero section */
-.hero-tech-grid {
-  background-image:
-    radial-gradient(ellipse 65% 50% at 50% 0%, rgba(53, 189, 242, 0.14), transparent 70%),
-    radial-gradient(ellipse 45% 40% at 85% 20%, rgba(161, 108, 242, 0.12), transparent 65%),
-    linear-gradient(to right, rgba(91, 174, 231, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(91, 174, 231, 0.06) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 56px 56px, 56px 56px;
-}
-
-/* Thin restrained gradient border card (Blue -> Violet -> Magenta) */
-.gradient-border-card {
-  position: relative;
-  background: var(--bg-card);
-  border-radius: 0.75rem;
-  border: 1px solid var(--border-subtle);
-  transition: border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease;
-}
-
-.gradient-border-card::before {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: 0.75rem;
-  padding: 1px;
-  background: linear-gradient(
-    135deg,
-    rgba(53, 189, 242, 0.45),
-    rgba(161, 108, 242, 0.32),
-    rgba(219, 77, 219, 0.25)
-  );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  opacity: 0.75;
-  transition: opacity 200ms ease;
-}
-
-.gradient-border-card:hover::before {
-  opacity: 1;
-}
-
-.gradient-border-card:hover {
-  box-shadow: 0 12px 32px rgba(4, 10, 24, 0.55), 0 0 20px rgba(53, 189, 242, 0.1);
-}
-
-/* Primary button with blue gradient and subtle hover illumination */
+/* Primary Deep Crimson Action */
 .btn-primary {
-  background: linear-gradient(135deg, #35bdf2 0%, #48c9e8 45%, #7c89f2 100%);
-  color: #0b1220;
+  background-color: var(--primary-crimson);
+  color: #ffffff;
   font-weight: 600;
-  transition: filter 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  border: 1px solid var(--deep-crimson);
+  transition: background-color 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
 }
 
 .btn-primary:hover:not(:disabled) {
-  filter: brightness(1.06);
-  box-shadow: 0 0 22px rgba(53, 189, 242, 0.34);
+  background-color: var(--deep-crimson);
+  box-shadow: 0 6px 18px rgba(168, 15, 32, 0.18);
+}
+
+.btn-primary:focus-visible {
+  outline: 2px solid var(--primary-crimson);
+  outline-offset: 2px;
 }
 
 .btn-primary:disabled {
@@ -98,39 +44,90 @@
   cursor: not-allowed;
 }
 
+/* Secondary Pure White / Platinum Bordered Button */
 .btn-secondary {
-  background-color: #19263d;
-  border: 1px solid rgba(91, 174, 231, 0.3);
-  color: #f7f9fc;
-  font-weight: 500;
-  transition: background-color 180ms ease, border-color 180ms ease;
+  background-color: #ffffff;
+  border: 1px solid var(--border-secondary);
+  color: var(--deep-graphite);
+  font-weight: 600;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background-color: #22314b;
-  border-color: rgba(53, 189, 242, 0.55);
+  background-color: var(--porcelain-white);
+  border-color: var(--brushed-chrome);
 }
 
+.btn-secondary:focus-visible {
+  outline: 2px solid var(--primary-crimson);
+  outline-offset: 2px;
+}
+
+/* Clean Architectural Enterprise Panel */
 .surface-panel {
-  background-color: #19263d;
-  border: 1px solid rgba(91, 174, 231, 0.25);
-  border-radius: 0.75rem;
+  background-color: #ffffff;
+  border: 1px solid var(--border-primary);
+  border-radius: 0.5rem;
+  box-shadow: 0 2px 14px rgba(23, 27, 34, 0.035);
 }
 
-.input-field {
-  background-color: #10182a;
-  border: 1px solid rgba(91, 174, 231, 0.28);
-  color: #f7f9fc;
+/* Editorial Formulation Panel with Top-Edge Metallic Reflection */
+.formulation-card {
+  position: relative;
+  overflow: hidden;
+  background-color: #ffffff;
+  border: 1px solid var(--border-primary);
   border-radius: 0.5rem;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  box-shadow: 0 2px 14px rgba(23, 27, 34, 0.035);
+  transition: transform 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
+}
+
+/* Subtle metallic reflection passing across the top edge on hover */
+.formulation-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--gradient-top-sheen);
+  transform: translateX(-110%);
+  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.formulation-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(181, 18, 38, 0.38);
+  box-shadow: 0 12px 28px rgba(23, 27, 34, 0.075);
+}
+
+.formulation-card:hover::before {
+  transform: translateX(110%);
+}
+
+/* Refined Form Controls */
+.input-field {
+  background-color: #ffffff;
+  border: 1px solid var(--border-primary);
+  color: var(--deep-graphite);
+  border-radius: 0.375rem;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .input-field:focus {
   outline: none;
-  border-color: #35bdf2;
-  box-shadow: 0 0 0 3px rgba(53, 189, 242, 0.16);
+  border-color: var(--primary-crimson);
+  box-shadow: 0 0 0 3px rgba(181, 18, 38, 0.09);
 }
 
 .input-field::placeholder {
-  color: #6b7c96;
+  color: var(--muted-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .formulation-card,
+  .formulation-card::before {
+    transition: none !important;
+  }
 }

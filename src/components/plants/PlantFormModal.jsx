@@ -74,17 +74,18 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#080D18]/80 backdrop-blur-sm overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#171B22]/50 backdrop-blur-[2px] overflow-y-auto"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-2xl gradient-border-card shadow-elevated overflow-hidden my-auto">
-        <div className="flex items-center justify-between px-6 py-4 bg-[#151F34] border-b border-[#5BAEE7]/20">
+      <div className="modal-enter w-full max-w-2xl bg-[#FFFFFF] border border-[#DDE0E4] rounded-lg shadow-modal overflow-hidden my-auto">
+        <div className="h-[3px] w-full bg-gradient-to-r from-[#A80F20] via-[#B51226] to-[#D52C40]" />
+        <div className="flex items-center justify-between px-6 py-4 bg-[#F4F5F6] border-b border-[#E8EAED]">
           <div>
-            <h2 className="text-lg font-bold text-[#F7F9FC]">
+            <h2 className="text-lg font-semibold text-[#171B22]">
               {initialPlant ? 'Edit Plant Vault Record' : 'Register Plant in Vault'}
             </h2>
-            <p className="text-xs text-[#A8B5C9] mt-0.5">
+            <p className="text-xs text-[#656D78] mt-0.5">
               Separate confidential facility metadata from approved public catalog fields.
             </p>
           </div>
@@ -92,7 +93,7 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="p-1.5 rounded-lg text-[#A8B5C9] hover:text-[#F7F9FC] hover:bg-[#22314B]"
+            className="p-1.5 rounded-md text-[#656D78] hover:text-[#171B22] hover:bg-[#E8EAED]/60"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
@@ -100,10 +101,9 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
-          {/* Confidential Section */}
           <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-[#5BAEE7]/15 pb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#F7F9FC]">
+            <div className="flex items-center justify-between border-b border-[#E8EAED] pb-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#171B22]">
                 Internal Plant Identity
               </span>
               <FieldVisibilityBadge visibility="confidential" />
@@ -111,7 +111,7 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[#A8B5C9] mb-1.5">
+                <label className="block text-xs font-medium text-[#171B22] mb-1.5">
                   Real Plant Name *
                 </label>
                 <input
@@ -125,7 +125,7 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#A8B5C9] mb-1.5">
+                <label className="block text-xs font-medium text-[#171B22] mb-1.5">
                   License Number *
                 </label>
                 <input
@@ -140,7 +140,7 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#A8B5C9] mb-1.5">
+              <label className="block text-xs font-medium text-[#171B22] mb-1.5">
                 Factory Address *
               </label>
               <input
@@ -154,7 +154,7 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#A8B5C9] mb-1.5">
+              <label className="block text-xs font-medium text-[#171B22] mb-1.5">
                 Confidential Internal Notes
               </label>
               <textarea
@@ -167,10 +167,9 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
             </div>
           </div>
 
-          {/* Public Projection Section */}
           <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-[#5BAEE7]/15 pb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#F7F9FC]">
+            <div className="flex items-center justify-between border-b border-[#E8EAED] pb-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#171B22]">
                 Approved Public Catalog Projection
               </span>
               <FieldVisibilityBadge visibility="public" />
@@ -178,7 +177,7 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[#A8B5C9] mb-1.5">
+                <label className="block text-xs font-medium text-[#171B22] mb-1.5">
                   Masked Node ID *
                 </label>
                 <input
@@ -192,7 +191,7 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#A8B5C9] mb-1.5">
+                <label className="block text-xs font-medium text-[#171B22] mb-1.5">
                   Molecule *
                 </label>
                 <input
@@ -206,7 +205,7 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#A8B5C9] mb-1.5">
+                <label className="block text-xs font-medium text-[#171B22] mb-1.5">
                   Dosage Form *
                 </label>
                 <input
@@ -220,7 +219,7 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#A8B5C9] mb-1.5">
+                <label className="block text-xs font-medium text-[#171B22] mb-1.5">
                   Declared Certification *
                 </label>
                 <input
@@ -234,7 +233,7 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#A8B5C9] mb-1.5">
+                <label className="block text-xs font-medium text-[#171B22] mb-1.5">
                   MOQ (units) *
                 </label>
                 <input
@@ -249,7 +248,7 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#A8B5C9] mb-1.5">
+                <label className="block text-xs font-medium text-[#171B22] mb-1.5">
                   Publication Status
                 </label>
                 <select
@@ -266,25 +265,25 @@ export function PlantFormModal({ isOpen, initialPlant, onClose, onSave }) {
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 p-3 rounded-lg bg-rose-500/15 border border-rose-400/35 text-xs text-rose-200">
+            <div className="flex items-start gap-2 p-3 rounded-md bg-[#B51226]/8 border border-[#B51226]/30 text-xs text-[#A80F20]">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
-          <div className="pt-2 border-t border-[#5BAEE7]/20 flex items-center justify-end gap-3">
+          <div className="pt-3 border-t border-[#E8EAED] flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="btn-secondary px-4 py-2 rounded-lg text-sm"
+              className="btn-secondary px-4 py-2 rounded-md text-sm"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="btn-primary inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm"
+              className="btn-primary inline-flex items-center gap-2 px-5 py-2 rounded-md text-sm"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               {initialPlant ? 'Save Changes' : 'Create Plant Record'}

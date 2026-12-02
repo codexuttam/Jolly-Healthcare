@@ -7,7 +7,7 @@ JollyRx is a privacy-first B2B pharmaceutical contract manufacturing (CDMO) prot
 ## Key Capabilities
 
 - **Public Storefront (`/`, `/catalog`, `/catalog/:nodeId`)**
-  - Premium dark-navy enterprise UI (`#10182A`, `#151F34`, `#19263D`, `#22314B` with `#35BDF2`, `#48C9E8`, `#A16CF2`, `#DB4DDB` accents).
+  - Minimal white, chrome silver, and primary red enterprise UI (`#F7F8FA`, `#FFFFFF`, `#C5C9D0`, `#D9DDE3`, `#171B24`, `#626B78`, `#C8101E`) with signature animated SVG metallic silver waves.
   - Displays three fictional masked formulations (`NODE-BD-01` Paracetamol, `NODE-GJ-02` Amoxicillin, `NODE-MH-03` Metformin).
   - No retail pricing, shopping cart, or checkout — strictly B2B RFQ sourcing.
   - Enforces a server-side privacy sanitizer (`server/utils/privacySanitizer.js`) so confidential plant names, addresses, and license numbers are never exposed in public API responses or frontend bundles.
