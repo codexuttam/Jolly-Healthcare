@@ -1,98 +1,67 @@
+import { getZohoConfig, getZohoConfigStatus } from '../config/zohoConfig.js';
+
 /**
- * Server-side Zoho OAuth 2.0 Token Manager.
+ * Server-side Zoho OAuth 2.0 Token Manager (India Data Centre).
  *
- * Uses the standard Zoho OAuth 2.0 refresh_token grant against:
- *   POST {ZOHO_ACCOUNTS_DOMAIN}/oauth/v2/token
+ * Exchanges ZOHO_REFRESH_TOKEN at:
+ *   POST {ZOHO_ACCOUNTS_BASE_URL}/oauth/v2/token
+ *   (India default: https://accounts.zoho.in/oauth/v2/token)
  *
- * All credentials remain strictly in server-side environment variables.
- * Never call this module from the browser or expose its values to frontend code.
+ * Minimum required OAuth scopes:
+ *   - ZohoCreator.report.READ
+ *   - ZohoCreator.form.CREATE
+ *
+ * Security: Access tokens are cached strictly in server memory and are NEVER
+ * logged or returned in HTTP responses.
  */
 
 let cachedAccessToken = null;
 let cachedExpiresAt = 0;
 
-export function getZohoConfigStatus() {
-  const mode =
-    process.env.ZOHO_INTEGRATION_MODE === 'zoho-live' ? 'zoho-live' : 'local-demo';
+export { getZohoConfigStatus };
 
-  const envChecks = {
-    ZOHO_ACCOUNTS_DOMAIN: Boolean(process.env.ZOHO_ACCOUNTS_DOMAIN),
-    ZOHO_CLIENT_ID: Boolean(process.env.ZOHO_CLIENT_ID),
-    ZOHO_CLIENT_SECRET: Boolean(process.env.ZOHO_CLIENT_SECRET),
-    ZOHO_REFRESH_TOKEN: Boolean(process.env.ZOHO_REFRESH_TOKEN),
-    ZOHO_CREATOR_API_DOMAIN: Boolean(process.env.ZOHO_CREATOR_API_DOMAIN),
-    ZOHO_CREATOR_ACCOUNT_OWNER: Boolean(process.env.ZOHO_CREATOR_ACCOUNT_OWNER),
-    ZOHO_CREATOR_APP_LINK_NAME: Boolean(process.env.ZOHO_CREATOR_APP_LINK_NAME),
-    ZOHO_COMMERCE_API_DOMAIN: Boolean(process.env.ZOHO_COMMERCE_API_DOMAIN),
-    ZOHO_COMMERCE_ORG_ID: Boolean(process.env.ZOHO_COMMERCE_ORG_ID),
-  };
-
-  const oauthReady =
-    envChecks.ZOHO_ACCOUNTS_DOMAIN &&
-    envChecks.ZOHO_CLIENT_ID &&
-    envChecks.ZOHO_CLIENT_SECRET &&
-    envChecks.ZOHO_REFRESH_TOKEN;
-
-  const creatorReady =
-    oauthReady &&
-    envChecks.ZOHO_CREATOR_API_DOMAIN &&
-    envChecks.ZOHO_CREATOR_ACCOUNT_OWNER &&
-    envChecks.ZOHO_CREATOR_APP_LINK_NAME;
-
-  const commerceReady =
-    oauthReady &&
-    envChecks.ZOHO_COMMERCE_API_DOMAIN &&
-    envChecks.ZOHO_COMMERCE_ORG_ID;
-
-  return {
-    requestedMode: mode,
-    activeMode: mode === 'zoho-live' && creatorReady ? 'zoho-live' : 'local-demo',
-    oauthReady,
-    creatorReady,
-    commerceReady,
-    envChecks,
-  };
+export function invalidateZohoAccessToken() {
+  cachedAccessToken = null;
+  cachedExpiresAt = 0;
 }
 
-export async function getZohoAccessToken() {
+export async function getZohoAccessToken({ forceRefresh = false } = {}) {
   const status = getZohoConfigStatus();
   if (!status.oauthReady) {
     throw new Error(
-      'Zoho OAuth 2.0 credentials are not configured. Set ZOHO_ACCOUNTS_DOMAIN, ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, and ZOHO_REFRESH_TOKEN on the server.'
+      'Zoho OAuth 2.0 credentials are not configured. Set ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_REFRESH_TOKEN, and ZOHO_ACCOUNTS_BASE_URL on the server.'
     );
   }
 
   const now = Date.now();
-  if (cachedAccessToken && now < cachedExpiresAt - 60_000) {
+  if (!forceRefresh && cachedAccessToken && now < cachedExpiresAt - 60_000) {
     return cachedAccessToken;
   }
 
-  const domain = process.env.ZOHO_ACCOUNTS_DOMAIN.replace(/\/+$/, '');
+  const cfg = getZohoConfig();
   const params = new URLSearchParams({
-    refresh_token: process.env.ZOHO_REFRESH_TOKEN,
-    client_id: process.env.ZOHO_CLIENT_ID,
-    client_secret: process.env.ZOHO_CLIENT_SECRET,
+    refresh_token: cfg.refreshToken,
+    client_id: cfg.clientId,
+    client_secret: cfg.clientSecret,
     grant_type: 'refresh_token',
   });
 
-  const response = await fetch(`${domain}/oauth/v2/token`, {
+  const response = await fetch(`${cfg.accountsBaseUrl}/oauth/v2/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: params.toString(),
   });
 
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`Zoho OAuth token refresh failed (${response.status}): ${body}`);
-  }
+  const payload = await response.json().catch(() => ({}));
 
-  const payload = await response.json();
-  if (!payload.access_token) {
-    throw new Error('Zoho OAuth response did not include an access_token.');
+  if (!response.ok || payload.error || !payload.access_token) {
+    invalidateZohoAccessToken();
+    const reason = payload.error || `HTTP ${response.status}`;
+    throw new Error(`Zoho OAuth token refresh failed (${reason}).`);
   }
 
   cachedAccessToken = payload.access_token;
-  const expiresInMs = (Number(payload.expires_in) || 3600) * 1000;
-  cachedExpiresAt = now + expiresInMs;
+  const expiresInSec = Number(payload.expires_in) || 3600;
+  cachedExpiresAt = now + expiresInSec * 1000;
   return cachedAccessToken;
 }

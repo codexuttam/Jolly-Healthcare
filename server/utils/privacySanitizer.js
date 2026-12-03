@@ -1,11 +1,11 @@
 /**
- * Privacy projection layer for JollyRx Masked Manufacturer Architecture.
+ * Strict Public DTO Mapper & RFQ Input Validator for JollyRx.
  *
  * CRITICAL PRIVACY RULE:
  * Public endpoints and Zoho Commerce sync payloads MUST pass through
- * toPublicFormulation() so confidential plant attributes (realPlantName,
- * factoryAddress, licenseNumber, internal id, confidentialNotes) can NEVER
- * leak to the public catalog, API responses, or browser storage.
+ * toPublicFormulation() so confidential plant attributes (ID, Real_Plant_Name,
+ * Factory_Address, License_Number, confidentialNotes) can NEVER leak to the
+ * public catalogue, API responses, or browser storage.
  */
 
 export const APPROVED_PUBLIC_FIELDS = Object.freeze([
@@ -18,12 +18,11 @@ export const APPROVED_PUBLIC_FIELDS = Object.freeze([
 
 export function toPublicFormulation(plant) {
   return {
-    nodeId: plant.nodeId,
-    molecule: plant.molecule,
-    dosageForm: plant.dosageForm,
-    certification: plant.certification,
+    nodeId: String(plant.nodeId || '').trim(),
+    molecule: String(plant.molecule || '').trim(),
+    dosageForm: String(plant.dosageForm || '').trim(),
+    certification: String(plant.certification || '').trim(),
     moq: Number(plant.moq),
-    isDemoData: Boolean(plant.isDemoData),
   };
 }
 
@@ -59,6 +58,7 @@ export function validateRFQPayload(body) {
     errors.nodeId = 'Masked Node ID is required.';
   }
 
+  // Note: Any client-supplied Creator record ID (id, recordId, creatorRecordId) is intentionally ignored.
   return {
     isValid: Object.keys(errors).length === 0,
     errors,

@@ -8,9 +8,15 @@ import {
   toPublicFormulation,
   validateRFQPayload,
 } from './utils/privacySanitizer.js';
-import { getZohoConfigStatus } from './services/zohoAuth.js';
-import { pushRFQToZohoCreator } from './services/zohoCreatorService.js';
+import { getZohoConfigStatus } from './config/zohoConfig.js';
+import {
+  createRFQInZohoCreator,
+  getPublishedPlantByNodeIdFromCreator,
+  getPublishedPlantsFromCreator,
+  resolvePublishedPlantCreatorRecord,
+} from './services/zohoCreatorService.js';
 import { syncPublishedFormulationsToCommerce } from './services/zohoCommerceService.js';
+import { createRateLimiter } from './middleware/rateLimiter.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
@@ -18,7 +24,20 @@ const ADMIN_PASSCODE = process.env.ADMIN_DEMO_PASSCODE || 'jollyrx-internal-2026
 
 app.use(express.json({ limit: '256kb' }));
 
-// In-memory prototype store (clearly labelled as demo data when Zoho is not live)
+// Rate limiters for public endpoints
+const publicReadLimiter = createRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 60,
+  message: 'Too many catalog requests. Please wait a minute and try again.',
+});
+
+const publicRfqLimiter = createRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 15,
+  message: 'Too many quotation requests from this IP. Please wait a minute before retrying.',
+});
+
+// In-memory local fallback store (used ONLY when Zoho Creator credentials are absent and mode !== zoho-live)
 let plants = initialDemoPlants.map((p) => ({ ...p }));
 let rfqs = initialDemoRFQs.map((r) => ({ ...r }));
 let rfqSequence = rfqs.length;
@@ -33,40 +52,117 @@ function requireAdminAuth(req, res, next) {
   const token = req.header('x-jollyrx-admin-token');
   if (!token || !activeAdminSessions.has(token)) {
     return res.status(401).json({
-      error: 'Unauthorized. Authenticate with the internal JollyRx Admin Console to access confidential records.',
+      success: false,
+      error:
+        'Unauthorized. Authenticate with the internal JollyRx Admin Console to access confidential records.',
     });
   }
   return next();
 }
 
 // ---------------------------------------------------------------------------
-// PUBLIC ENDPOINTS (Strictly sanitized — zero confidential plant fields)
+// PUBLIC HEALTH CHECK
 // ---------------------------------------------------------------------------
-
 app.get('/api/health', (_req, res) => {
   const zoho = getZohoConfigStatus();
   res.json({
     status: 'ok',
     service: 'jollyrx-api',
     integrationMode: zoho.activeMode,
+    creatorConfigured: zoho.creatorReady,
     timestamp: new Date().toISOString(),
   });
 });
 
-app.get('/api/public/formulations', (_req, res) => {
+// ---------------------------------------------------------------------------
+// PUBLIC PLANT CATALOGUE ENDPOINTS
+//   GET /api/plants              (alias: GET /api/public/formulations)
+//   GET /api/plants/:nodeId      (alias: GET /api/public/formulations/:nodeId)
+// ---------------------------------------------------------------------------
+async function handleGetPublishedPlants(_req, res) {
+  const zoho = getZohoConfigStatus();
+
+  if (zoho.activeMode === 'zoho-misconfigured') {
+    return res.status(503).json({
+      success: false,
+      error: `Zoho Creator live mode is enabled, but required environment variables are missing: ${zoho.missingCreatorVars.join(', ')}.`,
+    });
+  }
+
+  if (zoho.activeMode === 'zoho-live') {
+    try {
+      const data = await getPublishedPlantsFromCreator();
+      return res.json({
+        success: true,
+        mode: 'zoho-live',
+        data,
+      });
+    } catch (err) {
+      return res.status(502).json({
+        success: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to retrieve published formulations from Zoho Creator.',
+      });
+    }
+  }
+
   const publicCatalog = plants
     .filter((plant) => plant.publicationStatus === 'Published')
     .map(toPublicFormulation);
 
-  res.json({
-    data: publicCatalog,
-    approvedFields: APPROVED_PUBLIC_FIELDS,
+  return res.json({
+    success: true,
+    mode: 'local-demo',
     isDemoData: true,
+    data: publicCatalog,
   });
-});
+}
 
-app.get('/api/public/formulations/:nodeId', (req, res) => {
+async function handleGetPublishedPlantByNodeId(req, res) {
   const requestedNodeId = String(req.params.nodeId || '').trim().toUpperCase();
+  if (!requestedNodeId) {
+    return res.status(400).json({
+      success: false,
+      error: 'A valid Masked Node ID is required.',
+    });
+  }
+
+  const zoho = getZohoConfigStatus();
+
+  if (zoho.activeMode === 'zoho-misconfigured') {
+    return res.status(503).json({
+      success: false,
+      error: `Zoho Creator live mode is enabled, but required environment variables are missing: ${zoho.missingCreatorVars.join(', ')}.`,
+    });
+  }
+
+  if (zoho.activeMode === 'zoho-live') {
+    try {
+      const plant = await getPublishedPlantByNodeIdFromCreator(requestedNodeId);
+      if (!plant) {
+        return res.status(404).json({
+          success: false,
+          error: `No published formulation found for Node ID "${requestedNodeId}".`,
+        });
+      }
+      return res.json({
+        success: true,
+        mode: 'zoho-live',
+        data: plant,
+      });
+    } catch (err) {
+      return res.status(502).json({
+        success: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to retrieve formulation from Zoho Creator.',
+      });
+    }
+  }
+
   const match = plants.find(
     (plant) =>
       plant.publicationStatus === 'Published' &&
@@ -75,48 +171,119 @@ app.get('/api/public/formulations/:nodeId', (req, res) => {
 
   if (!match) {
     return res.status(404).json({
+      success: false,
       error: `No published formulation found for Node ID "${requestedNodeId}".`,
     });
   }
 
   return res.json({
-    data: toPublicFormulation(match),
-    approvedFields: APPROVED_PUBLIC_FIELDS,
+    success: true,
+    mode: 'local-demo',
     isDemoData: true,
+    data: toPublicFormulation(match),
   });
-});
+}
 
-app.post('/api/public/rfqs', async (req, res) => {
+app.get('/api/plants', publicReadLimiter, handleGetPublishedPlants);
+app.get('/api/plants/:nodeId', publicReadLimiter, handleGetPublishedPlantByNodeId);
+app.get('/api/public/formulations', publicReadLimiter, handleGetPublishedPlants);
+app.get('/api/public/formulations/:nodeId', publicReadLimiter, handleGetPublishedPlantByNodeId);
+
+// ---------------------------------------------------------------------------
+// PUBLIC RFQ SUBMISSION ENDPOINT
+//   POST /api/rfqs               (alias: POST /api/public/rfqs)
+// ---------------------------------------------------------------------------
+async function handleSubmitRFQ(req, res) {
   const validation = validateRFQPayload(req.body);
   if (!validation.isValid) {
     return res.status(400).json({
+      success: false,
       error: 'Please correct the highlighted fields before submitting.',
       fieldErrors: validation.errors,
     });
   }
 
   const { buyerName, buyerEmail, targetQuantity, nodeId } = validation.sanitized;
+  const normalizedNodeId = nodeId.toUpperCase();
 
-  // Verify the target Node ID corresponds to a published formulation
+  // Prevent accidental duplicate submissions within 15 seconds
+  const dedupeKey = `${buyerEmail.toLowerCase()}|${normalizedNodeId}|${targetQuantity}`;
+  const lastSubmitted = recentSubmissionKeys.get(dedupeKey);
+  if (lastSubmitted && Date.now() - lastSubmitted < 15_000) {
+    return res.status(409).json({
+      success: false,
+      error:
+        'A duplicate quotation request with identical details was just submitted. Please wait a moment before submitting again.',
+    });
+  }
+
+  const zoho = getZohoConfigStatus();
+
+  if (zoho.activeMode === 'zoho-misconfigured') {
+    return res.status(503).json({
+      success: false,
+      error: `Zoho Creator live mode is enabled, but required environment variables are missing: ${zoho.missingCreatorVars.join(', ')}.`,
+    });
+  }
+
+  // LIVE ZOHO CREATOR FLOW
+  if (zoho.activeMode === 'zoho-live') {
+    try {
+      // 1. Resolve Masked_Node_ID -> actual Creator Plant_Registration record ID
+      //    and verify Published_to_Commerce == true
+      const resolved = await resolvePublishedPlantCreatorRecord(normalizedNodeId);
+      if (!resolved) {
+        return res.status(404).json({
+          success: false,
+          error: `Selected Masked Node ID "${normalizedNodeId}" does not exist or is not currently published.`,
+        });
+      }
+
+      // 2. Create record in Zoho Creator RFQ_Inquiries with Lookup ID + Status "New"
+      //    (existing RFQ_Inquiry_On_Create workflow runs automatically)
+      await createRFQInZohoCreator({
+        buyerName,
+        buyerEmail,
+        targetQuantity,
+        creatorRecordId: resolved.creatorRecordId,
+      });
+
+      recentSubmissionKeys.set(dedupeKey, Date.now());
+
+      // 3. Return strictly public confirmation (NEVER expose Creator record ID)
+      return res.status(201).json({
+        success: true,
+        message:
+          'Your quote request has been submitted successfully. Our team will contact you shortly.',
+        mode: 'zoho-live',
+        syncedToZoho: true,
+        data: {
+          nodeId: resolved.nodeId,
+          status: 'New',
+        },
+      });
+    } catch (err) {
+      return res.status(502).json({
+        success: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Failed to submit quotation request to Zoho Creator.',
+      });
+    }
+  }
+
+  // LOCAL DEMO FALLBACK (only when Zoho credentials are not configured)
   const targetPlant = plants.find(
     (plant) =>
       plant.publicationStatus === 'Published' &&
-      plant.nodeId.toUpperCase() === nodeId.toUpperCase()
+      plant.nodeId.toUpperCase() === normalizedNodeId
   );
 
   if (!targetPlant) {
     return res.status(404).json({
-      error: `Selected Masked Node ID "${nodeId}" is not available for quotation requests.`,
-    });
-  }
-
-  // Prevent accidental duplicate submissions within 15 seconds
-  const dedupeKey = `${buyerEmail.toLowerCase()}|${targetPlant.nodeId}|${targetQuantity}`;
-  const lastSubmitted = recentSubmissionKeys.get(dedupeKey);
-  if (lastSubmitted && Date.now() - lastSubmitted < 15_000) {
-    return res.status(409).json({
-      error:
-        'A duplicate quotation request with identical details was just submitted. Please wait a moment before submitting again.',
+      success: false,
+      error: `Selected Masked Node ID "${normalizedNodeId}" does not exist or is not currently published.`,
     });
   }
 
@@ -130,43 +297,38 @@ app.post('/api/public/rfqs', async (req, res) => {
     targetQuantity,
     submittedAt: new Date().toISOString(),
     status: 'New',
-    source: getZohoConfigStatus().activeMode,
-    isDemoData: getZohoConfigStatus().activeMode !== 'zoho-live',
+    source: 'local-demo',
+    isDemoData: true,
   };
 
-  try {
-    const zohoResult = await pushRFQToZohoCreator(newRfq);
-    rfqs.unshift(newRfq);
-    recentSubmissionKeys.set(dedupeKey, Date.now());
+  rfqs.unshift(newRfq);
+  recentSubmissionKeys.set(dedupeKey, Date.now());
 
-    // Return strictly public confirmation (no confidential plant details)
-    return res.status(201).json({
-      rfqId: newRfq.rfqId,
+  return res.status(201).json({
+    success: true,
+    message:
+      'Your quote request has been submitted successfully. Our team will contact you shortly.',
+    mode: 'local-demo',
+    syncedToZoho: false,
+    rfqId: newRfq.rfqId,
+    data: {
       nodeId: newRfq.nodeId,
-      submittedAt: newRfq.submittedAt,
-      mode: zohoResult.mode,
-      syncedToZoho: zohoResult.syncedToZoho,
-      message:
-        'Your quotation request has been submitted successfully. Our team will review your requirements.',
-    });
-  } catch (err) {
-    return res.status(502).json({
-      error:
-        err instanceof Error
-          ? err.message
-          : 'Failed to submit quotation request to backend service.',
-    });
-  }
-});
+      status: 'New',
+    },
+  });
+}
+
+app.post('/api/rfqs', publicRfqLimiter, handleSubmitRFQ);
+app.post('/api/public/rfqs', publicRfqLimiter, handleSubmitRFQ);
 
 // ---------------------------------------------------------------------------
 // INTERNAL ADMIN AUTHENTICATION
 // ---------------------------------------------------------------------------
-
 app.post('/api/admin/login', (req, res) => {
   const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode.trim() : '';
   if (!passcode || passcode !== ADMIN_PASSCODE) {
     return res.status(401).json({
+      success: false,
       error: 'Invalid internal access passcode.',
     });
   }
@@ -197,7 +359,6 @@ app.get('/api/admin/session', requireAdminAuth, (_req, res) => {
 // ---------------------------------------------------------------------------
 // INTERNAL ADMIN ENDPOINTS (Authenticated boundary)
 // ---------------------------------------------------------------------------
-
 function enrichRfqWithPlant(rfq) {
   const plant = plants.find((p) => p.nodeId.toUpperCase() === rfq.nodeId.toUpperCase());
   return {
@@ -268,6 +429,7 @@ app.post('/api/admin/plants', requireAdminAuth, (req, res) => {
     !certification?.trim()
   ) {
     return res.status(400).json({
+      success: false,
       error: 'All plant identity and formulation fields are required.',
     });
   }
@@ -275,6 +437,7 @@ app.post('/api/admin/plants', requireAdminAuth, (req, res) => {
   const parsedMoq = Number(moq);
   if (!Number.isInteger(parsedMoq) || parsedMoq <= 0) {
     return res.status(400).json({
+      success: false,
       error: 'MOQ must be a positive integer.',
     });
   }
@@ -282,6 +445,7 @@ app.post('/api/admin/plants', requireAdminAuth, (req, res) => {
   const normalizedNodeId = nodeId.trim().toUpperCase();
   if (plants.some((p) => p.nodeId.toUpperCase() === normalizedNodeId)) {
     return res.status(409).json({
+      success: false,
       error: `Masked Node ID "${normalizedNodeId}" already exists in the Plant Vault.`,
     });
   }
@@ -312,7 +476,7 @@ app.post('/api/admin/plants', requireAdminAuth, (req, res) => {
 app.put('/api/admin/plants/:id', requireAdminAuth, (req, res) => {
   const idx = plants.findIndex((p) => p.id === req.params.id);
   if (idx === -1) {
-    return res.status(404).json({ error: 'Plant record not found.' });
+    return res.status(404).json({ success: false, error: 'Plant record not found.' });
   }
 
   const current = plants[idx];
@@ -324,13 +488,14 @@ app.put('/api/admin/plants/:id', requireAdminAuth, (req, res) => {
     plants.some((p) => p.nodeId.toUpperCase() === nextNodeId)
   ) {
     return res.status(409).json({
+      success: false,
       error: `Masked Node ID "${nextNodeId}" is already assigned to another plant.`,
     });
   }
 
   const parsedMoq = Number(body.moq ?? current.moq);
   if (!Number.isInteger(parsedMoq) || parsedMoq <= 0) {
-    return res.status(400).json({ error: 'MOQ must be a positive integer.' });
+    return res.status(400).json({ success: false, error: 'MOQ must be a positive integer.' });
   }
 
   const updated = {
@@ -365,13 +530,14 @@ app.patch('/api/admin/rfqs/:rfqId/status', requireAdminAuth, (req, res) => {
   const status = req.body?.status;
   if (!ALLOWED_RFQ_STATUSES.has(status)) {
     return res.status(400).json({
+      success: false,
       error: 'Status must be one of: New, Under Review, Contacted, Closed.',
     });
   }
 
   const target = rfqs.find((r) => r.rfqId === req.params.rfqId);
   if (!target) {
-    return res.status(404).json({ error: 'RFQ inquiry not found.' });
+    return res.status(404).json({ success: false, error: 'RFQ inquiry not found.' });
   }
 
   target.status = status;
@@ -384,10 +550,10 @@ app.get('/api/admin/integrations/status', requireAdminAuth, (_req, res) => {
     zoho,
     approvedPublicFields: APPROVED_PUBLIC_FIELDS,
     restrictedConfidentialFields: [
-      'realPlantName',
-      'factoryAddress',
-      'licenseNumber',
-      'internalId',
+      'ID (Creator Record ID)',
+      'Real_Plant_Name',
+      'Factory_Address',
+      'License_Number',
       'confidentialNotes',
     ],
     syncHistory: syncHistory.slice(0, 10),
@@ -409,12 +575,29 @@ app.post('/api/admin/integrations/sync-catalog', requireAdminAuth, async (_req, 
     return res.json(result);
   } catch (err) {
     return res.status(502).json({
+      success: false,
       error:
         err instanceof Error
           ? err.message
           : 'Failed to run catalog synchronization.',
     });
   }
+});
+
+// ---------------------------------------------------------------------------
+// Global JSON Error Handler (never leaks secrets or stack traces)
+// ---------------------------------------------------------------------------
+app.use((err, _req, res, _next) => {
+  if (err?.type === 'entity.parse.failed') {
+    return res.status(400).json({
+      success: false,
+      error: 'Invalid JSON request payload.',
+    });
+  }
+  return res.status(500).json({
+    success: false,
+    error: 'Internal server error.',
+  });
 });
 
 app.listen(PORT, () => {

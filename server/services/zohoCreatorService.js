@@ -1,34 +1,259 @@
-import { getZohoAccessToken, getZohoConfigStatus } from './zohoAuth.js';
+import { getZohoConfig, getZohoConfigStatus } from '../config/zohoConfig.js';
+import { getZohoAccessToken, invalidateZohoAccessToken } from './zohoAuth.js';
+import { toPublicFormulation } from '../utils/privacySanitizer.js';
 
 /**
- * Zoho Creator Integration Service (API v2.1)
+ * Zoho Creator API v2.1 Service (India Data Centre: https://www.zohoapis.in)
  *
- * Manages:
- *  - Internal Plant Vault records (Plant_Registration form / All_Plants report)
- *  - Incoming RFQ records (RFQ_Inquiries form / All_RFQ_Inquiries report)
+ * Official v2.1 Endpoints:
+ *  - Read Plant Records (with record_cursor pagination):
+ *      GET  {ZOHO_API_BASE_URL}/creator/v2.1/data/{owner}/{app}/report/{plantReport}?max_records=200
+ *  - Create RFQ Record (triggers RFQ_Inquiry_On_Create workflow by default):
+ *      POST {ZOHO_API_BASE_URL}/creator/v2.1/data/{owner}/{app}/form/{rfqForm}
  *
- * Official Zoho Creator v2.1 REST endpoints:
- *  - Add Record:
- *      POST {ZOHO_CREATOR_API_DOMAIN}/creator/v2.1/data/{account_owner}/{app_link_name}/form/{form_link_name}
- *  - Get Records:
- *      GET  {ZOHO_CREATOR_API_DOMAIN}/creator/v2.1/data/{account_owner}/{app_link_name}/report/{report_link_name}
- *
- * Required OAuth Scopes:
- *  - ZohoCreator.form.CREATE
+ * Minimum OAuth 2.0 Scopes:
  *  - ZohoCreator.report.READ
- *  - ZohoCreator.report.UPDATE
+ *  - ZohoCreator.form.CREATE
+ *
+ * Lookup Field Contract:
+ *  In RFQ_Inquiries, `Masked_Node_ID` is a Lookup field referencing `Plant_Registration`.
+ *  Zoho Creator API v2.1 requires the parent record's unique Creator `ID` string
+ *  (resolved internally by our backend, never accepted from or exposed to the frontend).
  */
 
-function getCreatorBaseUrl() {
-  const domain = (process.env.ZOHO_CREATOR_API_DOMAIN || '').replace(/\/+$/, '');
-  const owner = encodeURIComponent(process.env.ZOHO_CREATOR_ACCOUNT_OWNER || '');
-  const app = encodeURIComponent(process.env.ZOHO_CREATOR_APP_LINK_NAME || 'jollyrx-plant-vault');
-  return `${domain}/creator/v2.1/data/${owner}/${app}`;
+const CACHE_TTL_MS = 15_000;
+const MAX_PAGINATION_PAGES = 25;
+
+let cachedCreatorPlants = null;
+let cachedCreatorPlantsAt = 0;
+
+function getCreatorDataBaseUrl() {
+  const cfg = getZohoConfig();
+  return `${cfg.apiBaseUrl}/creator/v2.1/data/${encodeURIComponent(cfg.ownerName)}/${encodeURIComponent(cfg.appLinkName)}`;
 }
 
-export async function pushRFQToZohoCreator(rfqRecord) {
-  const config = getZohoConfigStatus();
-  if (config.activeMode !== 'zoho-live' || !config.creatorReady) {
+function isRecordPublished(record) {
+  const flag = record?.Published_to_Commerce;
+  return flag === true || flag === 'true' || flag === 'True' || flag === 1;
+}
+
+/**
+ * Strict DTO mapper from a raw Zoho Creator Plant_Registration record to
+ * approved public fields ONLY.
+ * Explicitly excludes: ID, Real_Plant_Name, Factory_Address, License_Number.
+ */
+export function mapCreatorPlantToPublicDTO(record) {
+  return toPublicFormulation({
+    nodeId: String(record?.Masked_Node_ID || '').trim(),
+    molecule: String(record?.Molecule || '').trim(),
+    dosageForm: String(record?.Dosage_Form || '').trim(),
+    certification: String(record?.Certification || '').trim(),
+    moq: Number(record?.MOQ || 0),
+    isDemoData: false,
+  });
+}
+
+async function zohoAuthorizedFetch(url, options = {}, retried = false) {
+  const token = await getZohoAccessToken({ forceRefresh: retried });
+  const headers = {
+    Accept: 'application/json',
+    Authorization: `Zoho-oauthtoken ${token}`,
+    ...(options.headers || {}),
+  };
+
+  const response = await fetch(url, {
+    ...options,
+    headers,
+  });
+
+  if (response.status === 401 && !retried) {
+    invalidateZohoAccessToken();
+    return zohoAuthorizedFetch(url, options, true);
+  }
+
+  return response;
+}
+
+export function clearCreatorPlantCache() {
+  cachedCreatorPlants = null;
+  cachedCreatorPlantsAt = 0;
+}
+
+/**
+ * Fetches all Plant_Registration records from Zoho Creator across pages using
+ * v2.1 `max_records=200` and the `record_cursor` response/request header.
+ * Returns raw records strictly for internal server processing (never sent directly to clients).
+ */
+export async function fetchAllPlantRecordsFromCreator({ forceRefresh = false } = {}) {
+  const status = getZohoConfigStatus();
+  if (!status.creatorReady) {
+    throw new Error(
+      `Zoho Creator configuration incomplete. Missing: ${status.missingCreatorVars.join(', ')}`
+    );
+  }
+
+  const now = Date.now();
+  if (!forceRefresh && cachedCreatorPlants && now - cachedCreatorPlantsAt < CACHE_TTL_MS) {
+    return cachedCreatorPlants;
+  }
+
+  const cfg = getZohoConfig();
+  const baseUrl = getCreatorDataBaseUrl();
+  const reportUrl = `${baseUrl}/report/${encodeURIComponent(cfg.plantReportLinkName)}?max_records=200`;
+
+  const allRecords = [];
+  let cursor = null;
+  let pageCount = 0;
+
+  while (pageCount < MAX_PAGINATION_PAGES) {
+    pageCount += 1;
+    const reqHeaders = cursor ? { record_cursor: cursor } : {};
+    const response = await zohoAuthorizedFetch(reportUrl, {
+      method: 'GET',
+      headers: reqHeaders,
+    });
+
+    const payload = await response.json().catch(() => ({}));
+
+    // Zoho Creator returns code 3100 when a report has zero records
+    if (payload.code === 3100) {
+      break;
+    }
+
+    if (!response.ok || (payload.code && payload.code !== 3000)) {
+      throw new Error(
+        `Zoho Creator plant fetch failed (${response.status}): ${payload.message || 'Unexpected API error'}`
+      );
+    }
+
+    if (Array.isArray(payload.data)) {
+      allRecords.push(...payload.data);
+    }
+
+    const nextCursor = response.headers.get('record_cursor');
+    if (!nextCursor) break;
+    cursor = nextCursor;
+  }
+
+  cachedCreatorPlants = allRecords;
+  cachedCreatorPlantsAt = Date.now();
+  return allRecords;
+}
+
+/**
+ * Returns ONLY published formulations mapped to the 5 approved public fields.
+ */
+export async function getPublishedPlantsFromCreator({ forceRefresh = false } = {}) {
+  const records = await fetchAllPlantRecordsFromCreator({ forceRefresh });
+  return records
+    .filter((rec) => isRecordPublished(rec) && rec?.Masked_Node_ID)
+    .map(mapCreatorPlantToPublicDTO);
+}
+
+/**
+ * Returns a single published formulation by Masked Node ID, or null if missing/unpublished.
+ */
+export async function getPublishedPlantByNodeIdFromCreator(nodeId) {
+  const target = String(nodeId || '').trim().toUpperCase();
+  if (!target) return null;
+
+  const records = await fetchAllPlantRecordsFromCreator();
+  const match = records.find(
+    (rec) =>
+      isRecordPublished(rec) &&
+      String(rec?.Masked_Node_ID || '').trim().toUpperCase() === target
+  );
+
+  return match ? mapCreatorPlantToPublicDTO(match) : null;
+}
+
+/**
+ * Internal-only lookup resolver: maps a public Masked_Node_ID to the actual
+ * Zoho Creator Plant_Registration record ID and verifies Published_to_Commerce == true.
+ * Never return the Creator record ID in any public API response.
+ */
+export async function resolvePublishedPlantCreatorRecord(nodeId) {
+  const target = String(nodeId || '').trim().toUpperCase();
+  if (!target) return null;
+
+  // Always check fresh Creator data before accepting an RFQ so newly unpublished nodes are rejected
+  const records = await fetchAllPlantRecordsFromCreator({ forceRefresh: true });
+  const match = records.find(
+    (rec) =>
+      isRecordPublished(rec) &&
+      String(rec?.Masked_Node_ID || '').trim().toUpperCase() === target
+  );
+
+  if (!match || !match.ID) return null;
+
+  return {
+    creatorRecordId: String(match.ID),
+    nodeId: String(match.Masked_Node_ID).trim(),
+  };
+}
+
+/**
+ * Creates a record in Zoho Creator's `RFQ_Inquiries` form via API v2.1.
+ *
+ * - Sets `Masked_Node_ID` to the parent Plant_Registration Creator Record ID (Lookup field).
+ * - Sets `Status` to `"New"`.
+ * - Intentionally omits `skip_workflow` so Zoho Creator's `RFQ_Inquiry_On_Create`
+ *   workflow executes automatically (sending admin notification + buyer acknowledgement).
+ */
+export async function createRFQInZohoCreator({
+  buyerName,
+  buyerEmail,
+  targetQuantity,
+  creatorRecordId,
+}) {
+  const status = getZohoConfigStatus();
+  if (!status.creatorReady) {
+    throw new Error(
+      `Zoho Creator configuration incomplete. Missing: ${status.missingCreatorVars.join(', ')}`
+    );
+  }
+
+  const cfg = getZohoConfig();
+  const url = `${getCreatorDataBaseUrl()}/form/${encodeURIComponent(cfg.rfqFormLinkName)}`;
+
+  const payload = {
+    data: {
+      Buyer_Name: buyerName,
+      Buyer_Email: buyerEmail,
+      Target_Quantity: targetQuantity,
+      Masked_Node_ID: String(creatorRecordId),
+      Status: 'New',
+    },
+  };
+
+  const response = await zohoAuthorizedFetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  const result = await response.json().catch(() => ({}));
+  const creatorCode = result?.code;
+
+  if (!response.ok || (creatorCode !== undefined && creatorCode !== 3000)) {
+    const detail =
+      result?.message ||
+      (result?.error ? JSON.stringify(result.error) : 'Failed to create RFQ in Zoho Creator');
+    throw new Error(`Zoho Creator RFQ submission failed (${response.status}): ${detail}`);
+  }
+
+  return {
+    syncedToZoho: true,
+    mode: 'zoho-live',
+  };
+}
+
+/**
+ * Legacy helper retained for backward compatibility with internal admin flows.
+ */
+export async function pushRFQToZohoCreator(rfqRecord, creatorRecordId = null) {
+  const status = getZohoConfigStatus();
+  if (status.activeMode !== 'zoho-live' || !status.creatorReady) {
     return {
       syncedToZoho: false,
       mode: 'local-demo',
@@ -36,75 +261,21 @@ export async function pushRFQToZohoCreator(rfqRecord) {
     };
   }
 
-  const token = await getZohoAccessToken();
-  const rfqForm = encodeURIComponent(process.env.ZOHO_CREATOR_RFQ_FORM || 'RFQ_Inquiries');
-  const url = `${getCreatorBaseUrl()}/form/${rfqForm}`;
+  let resolvedId = creatorRecordId;
+  if (!resolvedId) {
+    const resolved = await resolvePublishedPlantCreatorRecord(rfqRecord.nodeId);
+    if (!resolved) {
+      throw new Error(
+        `Masked Node ID "${rfqRecord.nodeId}" was not found or is unpublished in Zoho Creator.`
+      );
+    }
+    resolvedId = resolved.creatorRecordId;
+  }
 
-  const zohoPayload = {
-    data: {
-      RFQ_ID: rfqRecord.rfqId,
-      Buyer_Name: rfqRecord.buyerName,
-      Buyer_Email: rfqRecord.buyerEmail,
-      Target_Quantity: rfqRecord.targetQuantity,
-      Masked_Node_ID: rfqRecord.nodeId,
-      Status: rfqRecord.status,
-    },
-  };
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Authorization: `Zoho-oauthtoken ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(zohoPayload),
+  return createRFQInZohoCreator({
+    buyerName: rfqRecord.buyerName,
+    buyerEmail: rfqRecord.buyerEmail,
+    targetQuantity: rfqRecord.targetQuantity,
+    creatorRecordId: resolvedId,
   });
-
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || (result.code && result.code !== 3000)) {
-    throw new Error(
-      `Zoho Creator RFQ submission failed (${response.status}): ${result.message || 'Unknown error'}`
-    );
-  }
-
-  return {
-    syncedToZoho: true,
-    mode: 'zoho-live',
-    zohoRecordId: result?.data?.ID || null,
-  };
-}
-
-export async function fetchPlantsFromZohoCreator() {
-  const config = getZohoConfigStatus();
-  if (config.activeMode !== 'zoho-live' || !config.creatorReady) {
-    return {
-      syncedFromZoho: false,
-      mode: 'local-demo',
-      records: null,
-    };
-  }
-
-  const token = await getZohoAccessToken();
-  const report = encodeURIComponent(process.env.ZOHO_CREATOR_PLANT_REPORT || 'All_Plants');
-  const url = `${getCreatorBaseUrl()}/report/${report}`;
-
-  const response = await fetch(url, {
-    method: 'GET',
-    headers: {
-      Authorization: `Zoho-oauthtoken ${token}`,
-    },
-  });
-
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(
-      `Zoho Creator Plant Vault read failed (${response.status}): ${result.message || 'Unknown error'}`
-    );
-  }
-
-  return {
-    syncedFromZoho: true,
-    mode: 'zoho-live',
-    records: result.data || [],
-  };
 }

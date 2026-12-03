@@ -156,16 +156,24 @@ export function RFQModal({ isOpen, formulation, onClose }) {
               </div>
 
               <div className="p-4 rounded-md bg-[#F4F5F6] border border-[#E8EAED] space-y-2.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[#656D78]">RFQ Reference</span>
-                  <span className="font-mono font-semibold text-[#B51226]">
-                    {confirmation.rfqId}
-                  </span>
-                </div>
+                {confirmation.rfqId && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#656D78]">RFQ Reference</span>
+                    <span className="font-mono font-semibold text-[#B51226]">
+                      {confirmation.rfqId}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <span className="text-[#656D78]">Selected Node ID</span>
                   <span className="font-mono font-semibold text-[#171B22]">
-                    {confirmation.nodeId}
+                    {confirmation.data?.nodeId || confirmation.nodeId || formulation.nodeId}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#656D78]">Initial Status</span>
+                  <span className="font-semibold text-[#171B22]">
+                    {confirmation.data?.status || 'New'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">

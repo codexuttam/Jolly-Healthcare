@@ -1,16 +1,17 @@
 import { apiRequest } from './apiClient';
 
 /**
- * Public Storefront / Zoho Commerce Catalog Service
+ * Public Manufacturing Catalogue Service
  *
- * Fetches ONLY sanitized public formulation fields:
- *   nodeId, molecule, dosageForm, certification, moq
+ * Calls GET /api/plants and GET /api/plants/:nodeId on the Express backend,
+ * which reads published records from Zoho Creator (or local demo fallback)
+ * and strips all confidential fields.
  */
 
 export async function fetchPublicFormulations() {
-  return apiRequest('/api/public/formulations');
+  return apiRequest('/api/plants');
 }
 
 export async function fetchPublicFormulationByNodeId(nodeId) {
-  return apiRequest(`/api/public/formulations/${encodeURIComponent(nodeId)}`);
+  return apiRequest(`/api/plants/${encodeURIComponent(nodeId)}`);
 }

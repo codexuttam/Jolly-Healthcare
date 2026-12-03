@@ -88,24 +88,21 @@ export function Home() {
     }
   }, [location.hash]);
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      setLoading(true);
-      setError('');
-      try {
-        const res = await fetchPublicFormulations();
-        if (active) setFormulations(Array.isArray(res.data) ? res.data.slice(0, 3) : []);
-      } catch (err) {
-        if (active) setError(err.message || 'Unable to load available formulations.');
-      } finally {
-        if (active) setLoading(false);
-      }
+  async function loadFormulations() {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetchPublicFormulations();
+      setFormulations(Array.isArray(res.data) ? res.data.slice(0, 3) : []);
+    } catch (err) {
+      setError(err.message || 'Unable to load available formulations.');
+    } finally {
+      setLoading(false);
     }
-    load();
-    return () => {
-      active = false;
-    };
+  }
+
+  useEffect(() => {
+    loadFormulations();
   }, []);
 
   return (
@@ -212,9 +209,22 @@ export function Home() {
                 <span>Loading available formulations...</span>
               </div>
             ) : error ? (
-              <div className="surface-panel p-6 flex items-center gap-3 text-sm text-[#A80F20]">
-                <AlertCircle className="w-5 h-5 shrink-0" />
-                <span>{error}</span>
+              <div className="surface-panel p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-[#A80F20]">
+                <div className="flex items-center gap-3">
+                  <AlertCircle className="w-5 h-5 shrink-0" />
+                  <span>{error}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={loadFormulations}
+                  className="btn-secondary px-4 py-2 rounded text-xs shrink-0"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : formulations.length === 0 ? (
+              <div className="surface-panel p-8 text-center text-sm text-[#656D78]">
+                No published formulations are currently available.
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
