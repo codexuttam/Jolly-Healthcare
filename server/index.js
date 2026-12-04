@@ -1,6 +1,10 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import crypto from 'node:crypto';
 import express from 'express';
+import { ROOT_ENV_PATH } from './config/zohoConfig.js';
+
+// Load environment variables from the exact same root .env file used by OAuth callback persistence
+dotenv.config({ path: ROOT_ENV_PATH });
 import { initialDemoPlants } from './data/demoPlants.js';
 import { initialDemoRFQs } from './data/demoRFQs.js';
 import {
@@ -8,7 +12,13 @@ import {
   toPublicFormulation,
   validateRFQPayload,
 } from './utils/privacySanitizer.js';
-import { getZohoConfigStatus } from './config/zohoConfig.js';
+import {
+  buildZohoAuthUrl,
+  exchangeAuthorizationCode,
+  getZohoConfigStatus,
+  getZohoOAuthStatusSummary,
+  verifyAndConsumeOAuthState,
+} from './services/zohoAuth.js';
 import {
   createRFQInZohoCreator,
   getPublishedPlantByNodeIdFromCreator,
@@ -20,7 +30,29 @@ import { createRateLimiter } from './middleware/rateLimiter.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
+const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5173';
 const ADMIN_PASSCODE = process.env.ADMIN_DEMO_PASSCODE || 'jollyrx-internal-2026';
+
+// CORS for frontend development origin (http://localhost:5173)
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin === FRONTEND_ORIGIN) {
+    res.setHeader('Access-Control-Allow-Origin', FRONTEND_ORIGIN);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader(
+      'Access-Control-Allow-Methods',
+      'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+    );
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, Authorization, x-jollyrx-admin-token'
+    );
+  }
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(204);
+  }
+  return next();
+});
 
 app.use(express.json({ limit: '256kb' }));
 
@@ -71,6 +103,79 @@ app.get('/api/health', (_req, res) => {
     integrationMode: zoho.activeMode,
     creatorConfigured: zoho.creatorReady,
     timestamp: new Date().toISOString(),
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ZOHO OAUTH 2.0 ROUTES (India Data Centre: https://accounts.zoho.in)
+//   GET /api/zoho/auth      -> Redirects to Zoho consent screen (offline access + state)
+//   GET /api/zoho/callback  -> Validates state, exchanges code for access & refresh tokens
+//   GET /api/zoho/status    -> Safe boolean OAuth & configuration readiness (zero secrets)
+// ---------------------------------------------------------------------------
+app.get('/api/zoho/auth', (_req, res) => {
+  try {
+    const authUrl = buildZohoAuthUrl();
+    return res.redirect(302, authUrl);
+  } catch (err) {
+    return res.status(503).json({
+      success: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Zoho OAuth client is not configured.',
+    });
+  }
+});
+
+app.get('/api/zoho/callback', async (req, res) => {
+  const oauthError = req.query.error ? String(req.query.error) : '';
+  if (oauthError) {
+    return res.status(400).json({
+      success: false,
+      error: `Zoho authorization denied or failed: ${oauthError}`,
+    });
+  }
+
+  const state = typeof req.query.state === 'string' ? req.query.state : '';
+  if (!verifyAndConsumeOAuthState(state)) {
+    return res.status(400).json({
+      success: false,
+      error:
+        'Invalid or expired OAuth state parameter. Restart authorization via GET /api/zoho/auth.',
+    });
+  }
+
+  const code = typeof req.query.code === 'string' ? req.query.code.trim() : '';
+  if (!code) {
+    return res.status(400).json({
+      success: false,
+      error: 'Missing authorization code from Zoho callback.',
+    });
+  }
+
+  try {
+    const summary = await exchangeAuthorizationCode(code);
+    return res.status(200).json({
+      success: true,
+      message:
+        'Zoho OAuth authorization succeeded. Tokens are stored securely on the backend.',
+      data: summary,
+    });
+  } catch (err) {
+    return res.status(502).json({
+      success: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Failed to exchange Zoho authorization code.',
+    });
+  }
+});
+
+app.get('/api/zoho/status', (_req, res) => {
+  res.json({
+    success: true,
+    data: getZohoOAuthStatusSummary(),
   });
 });
 
@@ -249,15 +354,21 @@ async function handleSubmitRFQ(req, res) {
       });
 
       recentSubmissionKeys.set(dedupeKey, Date.now());
+      const rfqReference = `RFQ-${new Date().getFullYear()}-${crypto
+        .randomBytes(3)
+        .toString('hex')
+        .toUpperCase()}`;
 
-      // 3. Return strictly public confirmation (NEVER expose Creator record ID)
+      // 3. Return strictly public confirmation with RFQ reference (NEVER expose Creator record ID or plant details)
       return res.status(201).json({
         success: true,
         message:
           'Your quote request has been submitted successfully. Our team will contact you shortly.',
         mode: 'zoho-live',
         syncedToZoho: true,
+        rfqId: rfqReference,
         data: {
+          rfqReference,
           nodeId: resolved.nodeId,
           status: 'New',
         },

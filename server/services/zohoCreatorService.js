@@ -1,5 +1,9 @@
-import { getZohoConfig, getZohoConfigStatus } from '../config/zohoConfig.js';
-import { getZohoAccessToken, invalidateZohoAccessToken } from './zohoAuth.js';
+import { getZohoConfig } from '../config/zohoConfig.js';
+import {
+  getZohoAccessToken,
+  getZohoConfigStatus,
+  invalidateZohoAccessToken,
+} from './zohoAuth.js';
 import { toPublicFormulation } from '../utils/privacySanitizer.js';
 
 /**
@@ -32,9 +36,23 @@ function getCreatorDataBaseUrl() {
   return `${cfg.apiBaseUrl}/creator/v2.1/data/${encodeURIComponent(cfg.ownerName)}/${encodeURIComponent(cfg.appLinkName)}`;
 }
 
-function isRecordPublished(record) {
+export function isRecordPublished(record) {
   const flag = record?.Published_to_Commerce;
-  return flag === true || flag === 'true' || flag === 'True' || flag === 1;
+  if (typeof flag === 'boolean') return flag;
+  if (typeof flag === 'number') return flag === 1;
+  if (typeof flag === 'string') return flag.trim().toLowerCase() === 'true';
+  return false;
+}
+
+/**
+ * Filters raw Zoho Creator Plant_Registration_Report records for
+ * Published_to_Commerce == true and maps each to the strict 5-field public DTO.
+ */
+export function filterAndMapPublishedCreatorPlants(records) {
+  if (!Array.isArray(records)) return [];
+  return records
+    .filter((rec) => isRecordPublished(rec) && String(rec?.Masked_Node_ID || '').trim())
+    .map(mapCreatorPlantToPublicDTO);
 }
 
 /**
@@ -54,10 +72,12 @@ export function mapCreatorPlantToPublicDTO(record) {
 }
 
 async function zohoAuthorizedFetch(url, options = {}, retried = false) {
+  const cfg = getZohoConfig();
   const token = await getZohoAccessToken({ forceRefresh: retried });
   const headers = {
     Accept: 'application/json',
     Authorization: `Zoho-oauthtoken ${token}`,
+    ...(cfg.creatorEnvironment ? { environment: cfg.creatorEnvironment } : {}),
     ...(options.headers || {}),
   };
 
@@ -99,7 +119,13 @@ export async function fetchAllPlantRecordsFromCreator({ forceRefresh = false } =
 
   const cfg = getZohoConfig();
   const baseUrl = getCreatorDataBaseUrl();
-  const reportUrl = `${baseUrl}/report/${encodeURIComponent(cfg.plantReportLinkName)}?max_records=200`;
+  // Request ONLY the 5 public fields + Published_to_Commerce (Zoho Creator always includes ID for internal lookup resolution)
+  // Using field_config=custom ensures MOQ & Published_to_Commerce are returned even if hidden from the report's quick_view,
+  // AND prevents confidential fields (Real_Plant_Name, Factory_Address, License_Number) from even traversing the wire.
+  const fieldsParam = encodeURIComponent(
+    'Masked_Node_ID,Molecule,Dosage_Form,Certification,MOQ,Published_to_Commerce'
+  );
+  const reportUrl = `${baseUrl}/report/${encodeURIComponent(cfg.plantReportLinkName)}?max_records=200&field_config=custom&fields=${fieldsParam}`;
 
   const allRecords = [];
   let cursor = null;
@@ -145,9 +171,7 @@ export async function fetchAllPlantRecordsFromCreator({ forceRefresh = false } =
  */
 export async function getPublishedPlantsFromCreator({ forceRefresh = false } = {}) {
   const records = await fetchAllPlantRecordsFromCreator({ forceRefresh });
-  return records
-    .filter((rec) => isRecordPublished(rec) && rec?.Masked_Node_ID)
-    .map(mapCreatorPlantToPublicDTO);
+  return filterAndMapPublishedCreatorPlants(records);
 }
 
 /**
@@ -233,11 +257,12 @@ export async function createRFQInZohoCreator({
   });
 
   const result = await response.json().catch(() => ({}));
-  const creatorCode = result?.code;
+  const creatorCode = result?.code ?? result?.result?.[0]?.code;
 
   if (!response.ok || (creatorCode !== undefined && creatorCode !== 3000)) {
     const detail =
       result?.message ||
+      result?.result?.[0]?.message ||
       (result?.error ? JSON.stringify(result.error) : 'Failed to create RFQ in Zoho Creator');
     throw new Error(`Zoho Creator RFQ submission failed (${response.status}): ${detail}`);
   }
@@ -245,6 +270,7 @@ export async function createRFQInZohoCreator({
   return {
     syncedToZoho: true,
     mode: 'zoho-live',
+    created: true,
   };
 }
 
