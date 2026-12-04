@@ -1,5 +1,8 @@
 import dotenv from 'dotenv';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { ROOT_ENV_PATH } from './config/zohoConfig.js';
 
@@ -28,16 +31,48 @@ import {
 import { syncPublishedFormulationsToCommerce } from './services/zohoCommerceService.js';
 import { createRateLimiter } from './middleware/rateLimiter.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DIST_DIR = path.resolve(__dirname, '..', 'dist');
+
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
-const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5173';
+const IS_VERCEL = process.env.VERCEL === '1';
+const IS_PRODUCTION =
+  (process.env.NODE_ENV || '').trim().toLowerCase() === 'production' || IS_VERCEL;
 const ADMIN_PASSCODE = process.env.ADMIN_DEMO_PASSCODE || 'jollyrx-internal-2026';
 
-// CORS for frontend development origin (http://localhost:5173)
+// Trust reverse-proxy headers (Vercel, Render, Railway, Cloud Run, Nginx) for accurate IP rate limiting
+app.set('trust proxy', 1);
+
+// Environment-driven CORS (supports comma-separated ALLOWED_ORIGINS / FRONTEND_ORIGIN + VERCEL_URL)
+function getAllowedOrigins() {
+  const raw = (
+    process.env.ALLOWED_ORIGINS ||
+    process.env.FRONTEND_ORIGIN ||
+    (IS_PRODUCTION ? '' : 'http://localhost:5173')
+  ).trim();
+
+  const origins = new Set(
+    raw
+      .split(',')
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
+      .filter(Boolean)
+  );
+
+  if (process.env.VERCEL_URL) {
+    origins.add(`https://${process.env.VERCEL_URL.trim().replace(/\/+$/, '')}`);
+  }
+
+  return origins;
+}
+
 app.use((req, res, next) => {
-  const origin = req.headers.origin;
-  if (origin === FRONTEND_ORIGIN) {
-    res.setHeader('Access-Control-Allow-Origin', FRONTEND_ORIGIN);
+  const origin = (req.headers.origin || '').trim().replace(/\/+$/, '');
+  const allowedOrigins = getAllowedOrigins();
+
+  if (origin && allowedOrigins.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader(
       'Access-Control-Allow-Methods',
@@ -696,6 +731,17 @@ app.post('/api/admin/integrations/sync-catalog', requireAdminAuth, async (_req, 
 });
 
 // ---------------------------------------------------------------------------
+// Optional Same-Origin Static Frontend Serving (when SERVE_STATIC=true)
+// ---------------------------------------------------------------------------
+if (process.env.SERVE_STATIC === 'true' && fs.existsSync(DIST_DIR)) {
+  app.use(express.static(DIST_DIR));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    return res.sendFile(path.join(DIST_DIR, 'index.html'));
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Global JSON Error Handler (never leaks secrets or stack traces)
 // ---------------------------------------------------------------------------
 app.use((err, _req, res, _next) => {
@@ -711,9 +757,13 @@ app.use((err, _req, res, _next) => {
   });
 });
 
-app.listen(PORT, () => {
-  const zoho = getZohoConfigStatus();
-  console.log(
-    `[JollyRx API] Listening on http://localhost:${PORT} (mode: ${zoho.activeMode})`
-  );
-});
+if (!IS_VERCEL) {
+  app.listen(PORT, () => {
+    const zoho = getZohoConfigStatus();
+    console.log(
+      `[JollyRx API] Listening on port ${PORT} (env: ${IS_PRODUCTION ? 'production' : 'development'}, mode: ${zoho.activeMode})`
+    );
+  });
+}
+
+export default app;

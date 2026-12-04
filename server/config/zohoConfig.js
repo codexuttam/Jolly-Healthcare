@@ -48,15 +48,24 @@ export const REQUIRED_ZOHO_SCOPES = Object.freeze([
 
 export function getZohoConfig() {
   ensureRootEnvLoaded();
+  const isProduction =
+    (process.env.NODE_ENV || '').trim().toLowerCase() === 'production' ||
+    process.env.VERCEL === '1';
   const rawMode = (process.env.ZOHO_INTEGRATION_MODE || '').trim().toLowerCase();
-  const integrationMode =
-    rawMode === 'zoho-live'
+  const integrationMode = isProduction
+    ? 'zoho-live'
+    : rawMode === 'zoho-live'
       ? 'zoho-live'
       : rawMode === 'local-demo'
         ? 'local-demo'
         : 'auto';
 
+  const defaultRedirectUri = isProduction
+    ? ''
+    : 'http://localhost:3001/api/zoho/callback';
+
   return {
+    isProduction,
     integrationMode,
     accountsBaseUrl: (
       process.env.ZOHO_ACCOUNTS_BASE_URL || 'https://accounts.zoho.in'
@@ -65,7 +74,7 @@ export function getZohoConfig() {
       process.env.ZOHO_API_BASE_URL || 'https://www.zohoapis.in'
     ).replace(/\/+$/, ''),
     redirectUri: (
-      process.env.ZOHO_REDIRECT_URI || 'http://localhost:3001/api/zoho/callback'
+      process.env.ZOHO_REDIRECT_URI || defaultRedirectUri
     ).trim(),
     clientId: (process.env.ZOHO_CLIENT_ID || '').trim(),
     clientSecret: (process.env.ZOHO_CLIENT_SECRET || '').trim(),
@@ -125,13 +134,14 @@ export function getZohoConfigStatus({ hasRuntimeRefreshToken = false } = {}) {
     .map(([key]) => key);
 
   let activeMode = 'local-demo';
-  if (cfg.integrationMode === 'zoho-live') {
+  if (cfg.isProduction || cfg.integrationMode === 'zoho-live') {
     activeMode = creatorReady ? 'zoho-live' : 'zoho-misconfigured';
   } else if (cfg.integrationMode === 'auto' && creatorReady) {
     activeMode = 'zoho-live';
   }
 
   return {
+    isProduction: cfg.isProduction,
     requestedMode: cfg.integrationMode,
     activeMode,
     oauthClientReady,

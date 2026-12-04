@@ -1,0 +1,615 @@
+/*
+ * =============================================================================
+ * JollyRx — Zoho Creator -> Zoho Commerce Product Synchronization (Deluge)
+ * =============================================================================
+ * Mode:               syncPublishedPlantsToCommerce(Boolean isDryRun)
+ *                       - Pass true  for read-only DRY RUN (zero mutations)
+ *                       - Pass false for LIVE SYNC (only after dry-run review)
+ *
+ * Creator App:        jollyrx-plant-vault (Owner: uttamrajsingh423)
+ * Source Form:        Plant_Registration (Filter: Published_to_Commerce == true)
+ * Target Org ID:      60098967910 (Zoho Commerce India: https://commerce.zoho.in)
+ * Target Category:    Pharmaceutical Manufacturing
+ * Connection Name:    zoho_commerce_connection
+ *
+ * Required Scopes on `zoho_commerce_connection`:
+ *   - ZohoCommerce.categories.READ
+ *   - ZohoCommerce.products.READ   (or ZohoCommerce.items.READ)
+ *   - ZohoCommerce.products.CREATE (or ZohoCommerce.items.CREATE)
+ *   - ZohoCommerce.products.UPDATE (or ZohoCommerce.items.UPDATE)
+ *
+ * Privacy & Safety Guarantees:
+ *   1. NEVER references or transmits Real_Plant_Name, Factory_Address, or License_Number.
+ *   2. All synced products remain OFFLINE (show_in_storefront = false).
+ *   3. NEVER sets a fake or zero selling price; preserves existing rate on UPDATE.
+ *   4. Uses official Deluge raw JSON `body:` + `Content-Type: application/json` + `detailed: true`.
+ *   5. Paginates all Commerce products via `page` / `per_page` / `page_context.has_more_page`.
+ *   6. Aborts on duplicate SKU matches (never picks an arbitrary product).
+ *   7. Maps custom fields at variant level using verified `customfield_id` (never assumes `api_name`).
+ *   8. Verifies Creator write-back by re-fetching the record before reporting SYNCED.
+ * =============================================================================
+ */
+
+void syncPublishedPlantsToCommerce(Boolean isDryRun)
+{
+    dryRunMode = ifnull(isDryRun, true);
+    commerceBaseUrl = "https://commerce.zoho.in/store/api/v1";
+    commerceOrgId = "60098967910";
+    targetCategoryName = "Pharmaceutical Manufacturing";
+    connectionName = "zoho_commerce_connection";
+
+    readHeaders = Map();
+    readHeaders.put("X-com-zoho-store-organizationid", commerceOrgId);
+    readHeaders.put("Accept", "application/json");
+
+    jsonHeaders = Map();
+    jsonHeaders.put("X-com-zoho-store-organizationid", commerceOrgId);
+    jsonHeaders.put("Accept", "application/json");
+    jsonHeaders.put("Content-Type", "application/json");
+
+    syncLogs = List();
+    plannedCount = 0;
+    createdCount = 0;
+    updatedCount = 0;
+    failedCount = 0;
+
+    info "=== JollyRx Creator -> Commerce Sync (" + if(dryRunMode, "DRY-RUN — READ ONLY", "LIVE EXECUTION") + ") ===";
+
+    // -------------------------------------------------------------------------
+    // STEP 1: Validate Connection Permissions & Resolve Category ID
+    // -------------------------------------------------------------------------
+    catHttp = invokeurl
+    [
+        url : commerceBaseUrl + "/categories"
+        type : GET
+        headers : readHeaders
+        connection : connectionName
+        detailed : true
+    ];
+
+    catStatus = ifnull(catHttp.get("responseCode"), 0).toNumber();
+    catBody = ifnull(catHttp.get("responseText"), "{}").toMap();
+
+    if(catStatus == 401 || catStatus == 403 || catBody.get("code") == 57)
+    {
+        info "[ABORT][PERMISSION] zoho_commerce_connection lacks permission for GET /categories (HTTP " + catStatus + ", code=" + catBody.get("code") + "). Ensure ZohoCommerce.categories.READ is granted.";
+        return;
+    }
+
+    if(catStatus != 200 || catBody.get("code") != 0 || catBody.get("categories") == null)
+    {
+        info "[ABORT][CATEGORY] Failed to load Zoho Commerce categories (HTTP " + catStatus + "): " + catBody.get("message");
+        return;
+    }
+
+    categoryId = "";
+    categoryMatchCount = 0;
+    for each cat in catBody.get("categories")
+    {
+        if(cat.get("name") != null && cat.get("name").toString().trim().equalsIgnoreCase(targetCategoryName))
+        {
+            categoryId = cat.get("category_id").toString();
+            categoryMatchCount = categoryMatchCount + 1;
+        }
+    }
+
+    if(categoryId == "" || categoryMatchCount != 1)
+    {
+        info "[ABORT][CATEGORY] Expected exactly 1 category named '" + targetCategoryName + "', found " + categoryMatchCount + ". Aborting before any mutation.";
+        return;
+    }
+    info "[OK][CATEGORY] Verified '" + targetCategoryName + "' -> category_id=" + categoryId;
+
+    // -------------------------------------------------------------------------
+    // STEP 2: Paginate ALL Existing Commerce Products (Prevent False Missing & Duplicates)
+    // -------------------------------------------------------------------------
+    productsById = Map();
+    skuToProductIds = Map();
+
+    page = 1;
+    hasMorePages = true;
+    maxPages = 50;
+    pageIndexes = {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50};
+
+    for each p in pageIndexes
+    {
+        if(!hasMorePages)
+        {
+            break;
+        }
+
+        prodHttp = invokeurl
+        [
+            url : commerceBaseUrl + "/products?page=" + p + "&per_page=200"
+            type : GET
+            headers : readHeaders
+            connection : connectionName
+            detailed : true
+        ];
+
+        prodStatus = ifnull(prodHttp.get("responseCode"), 0).toNumber();
+        prodBody = ifnull(prodHttp.get("responseText"), "{}").toMap();
+
+        if(prodStatus == 401 || prodStatus == 403 || prodBody.get("code") == 57)
+        {
+            info "[ABORT][PERMISSION] zoho_commerce_connection lacks permission for GET /products (HTTP " + prodStatus + ", code=" + prodBody.get("code") + "). Ensure ZohoCommerce.products.READ / ZohoCommerce.items.READ is granted.";
+            return;
+        }
+
+        if(prodStatus != 200 || prodBody.get("code") != 0)
+        {
+            info "[ABORT][PRODUCTS] Failed to fetch products page " + p + " (HTTP " + prodStatus + "): " + prodBody.get("message");
+            return;
+        }
+
+        pageProducts = prodBody.get("products");
+        if(pageProducts != null)
+        {
+            for each prod in pageProducts
+            {
+                pid = prod.get("product_id").toString();
+                productsById.put(pid, prod);
+
+                // Collect unique SKUs across product + all variants for this product_id
+                seenSkusForProduct = List();
+                if(prod.get("sku") != null && prod.get("sku").toString().trim() != "")
+                {
+                    topSku = prod.get("sku").toString().trim().toUpperCase();
+                    if(!seenSkusForProduct.contains(topSku))
+                    {
+                        seenSkusForProduct.add(topSku);
+                    }
+                }
+
+                variants = prod.get("variants");
+                if(variants != null)
+                {
+                    for each v in variants
+                    {
+                        if(v.get("sku") != null && v.get("sku").toString().trim() != "")
+                        {
+                            vSku = v.get("sku").toString().trim().toUpperCase();
+                            if(!seenSkusForProduct.contains(vSku))
+                            {
+                                seenSkusForProduct.add(vSku);
+                            }
+                        }
+                    }
+                }
+
+                for each skuKey in seenSkusForProduct
+                {
+                    idList = ifnull(skuToProductIds.get(skuKey), List());
+                    if(!idList.contains(pid))
+                    {
+                        idList.add(pid);
+                    }
+                    skuToProductIds.put(skuKey, idList);
+                }
+            }
+        }
+
+        pageCtx = prodBody.get("page_context");
+        if(pageCtx != null && pageCtx.get("has_more_page") == true)
+        {
+            hasMorePages = true;
+            page = p + 1;
+        }
+        else
+        {
+            hasMorePages = false;
+        }
+    }
+
+    if(hasMorePages)
+    {
+        info "[ABORT][PAGINATION] Product catalog exceeded safety cap of " + maxPages + " pages. Increase limit before mutating.";
+        return;
+    }
+
+    info "[OK][PRODUCTS] Indexed " + productsById.keys().size() + " existing Commerce product(s) across " + page + " page(s).";
+
+    // -------------------------------------------------------------------------
+    // STEP 3: Discover Verified Variant-Level `customfield_id` Identifiers
+    //         from an existing Commerce product (e.g. NODE-BD-01) so we NEVER
+    //         assume `api_name` is accepted by Commerce REST endpoints.
+    // -------------------------------------------------------------------------
+    requiredCfApiNames = {"cf_molecule", "cf_dosage_form", "cf_certification", "cf_moq"};
+    cfApiNameToId = Map();
+
+    // Probe the existing NODE-BD-01 product (or any existing product) via read-only GET /products/{id}
+    probeProductId = "";
+    if(skuToProductIds.containsKey("NODE-BD-01") && skuToProductIds.get("NODE-BD-01").size() == 1)
+    {
+        probeProductId = skuToProductIds.get("NODE-BD-01").get(0).toString();
+    }
+    else if(productsById.keys().size() > 0)
+    {
+        probeProductId = productsById.keys().get(0).toString();
+    }
+
+    if(probeProductId != "")
+    {
+        probeHttp = invokeurl
+        [
+            url : commerceBaseUrl + "/products/" + probeProductId
+            type : GET
+            headers : readHeaders
+            connection : connectionName
+            detailed : true
+        ];
+
+        probeStatus = ifnull(probeHttp.get("responseCode"), 0).toNumber();
+        probeBody = ifnull(probeHttp.get("responseText"), "{}").toMap();
+
+        if(probeStatus == 200 && probeBody.get("code") == 0 && probeBody.get("product") != null)
+        {
+            probeProd = probeBody.get("product");
+            probeVariants = probeProd.get("variants");
+            if(probeVariants != null && probeVariants.size() > 0)
+            {
+                v0 = probeVariants.get(0);
+                vCfs = v0.get("custom_fields");
+                if(vCfs != null)
+                {
+                    for each cfObj in vCfs
+                    {
+                        cfApi = ifnull(cfObj.get("api_name"), "").toString().trim();
+                        cfId = ifnull(cfObj.get("customfield_id"), "").toString().trim();
+                        if(cfApi != "" && cfId != "")
+                        {
+                            cfApiNameToId.put(cfApi, cfId);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    missingCustomFieldIds = List();
+    for each reqApiName in requiredCfApiNames
+    {
+        if(!cfApiNameToId.containsKey(reqApiName))
+        {
+            missingCustomFieldIds.add(reqApiName);
+        }
+    }
+
+    if(missingCustomFieldIds.size() > 0)
+    {
+        info "[WARN][CUSTOM_FIELDS] Could not dynamically resolve customfield_id for: " + missingCustomFieldIds.toString() + ". Discovered map: " + cfApiNameToId.toString();
+        if(!dryRunMode)
+        {
+            info "[ABORT][CUSTOM_FIELDS] Refusing to execute live mutations without verified customfield_id values for all 4 fields.";
+            return;
+        }
+    }
+    else
+    {
+        info "[OK][CUSTOM_FIELDS] Verified variant-level customfield_id mapping: " + cfApiNameToId.toString();
+    }
+
+    // -------------------------------------------------------------------------
+    // STEP 4: Fetch ONLY Published Plant_Registration Records
+    // -------------------------------------------------------------------------
+    publishedPlants = Plant_Registration[Published_to_Commerce == true];
+    info "[INFO] Found " + publishedPlants.count() + " published Plant_Registration record(s).";
+
+    for each rec in publishedPlants
+    {
+        nodeId = ifnull(rec.Masked_Node_ID, "").toString().trim();
+        if(nodeId == "")
+        {
+            failedCount = failedCount + 1;
+            syncLogs.add("[FAILED][VALIDATION] Creator Record ID=" + rec.ID + " missing Masked_Node_ID.");
+            continue;
+        }
+
+        // Strict public-only projection (Real_Plant_Name, Factory_Address, License_Number NEVER referenced)
+        molecule = ifnull(rec.Molecule, "").toString().trim();
+        dosageForm = ifnull(rec.Dosage_Form, "").toString().trim();
+        certification = ifnull(rec.Certification, "").toString().trim();
+        moqVal = ifnull(rec.MOQ, "").toString().trim();
+        storedCommerceId = ifnull(rec.Commerce_Product_ID, "").toString().trim();
+        normalizedSku = nodeId.toUpperCase();
+
+        // ---------------------------------------------------------------------
+        // STEP 4A: Deterministic Match — Commerce_Product_ID first, SKU second
+        //          Abort if multiple Commerce products share the same SKU.
+        // ---------------------------------------------------------------------
+        matchedProductId = "";
+        matchSource = "";
+
+        if(storedCommerceId != "")
+        {
+            if(productsById.containsKey(storedCommerceId))
+            {
+                matchedProductId = storedCommerceId;
+                matchSource = "Commerce_Product_ID";
+            }
+            else
+            {
+                failedCount = failedCount + 1;
+                syncLogs.add("[ABORT][STALE_ID] " + nodeId + " has Commerce_Product_ID=" + storedCommerceId + ", which was not found in Commerce. Resolve manually before mutating.");
+                continue;
+            }
+        }
+        else if(skuToProductIds.containsKey(normalizedSku))
+        {
+            skuMatches = skuToProductIds.get(normalizedSku);
+            if(skuMatches.size() > 1)
+            {
+                failedCount = failedCount + 1;
+                syncLogs.add("[ABORT][DUPLICATE_SKU] " + nodeId + " matched " + skuMatches.size() + " Commerce products (" + skuMatches.toString() + "). Refusing to pick an arbitrary duplicate.");
+                continue;
+            }
+            if(skuMatches.size() == 1)
+            {
+                matchedProductId = skuMatches.get(0).toString();
+                matchSource = "SKU";
+            }
+        }
+
+        plannedAction = if(matchedProductId != "", "UPDATE", "CREATE");
+
+        // ---------------------------------------------------------------------
+        // STEP 4B: DRY-RUN EXIT (Read-Only Plan Output — Zero Mutations)
+        // ---------------------------------------------------------------------
+        if(dryRunMode)
+        {
+            plannedCount = plannedCount + 1;
+            if(plannedAction == "UPDATE")
+            {
+                syncLogs.add("[DRY-RUN] " + nodeId + ": UPDATE (matched via " + matchSource + ", product_id=" + matchedProductId + ", show_in_storefront=false, preserve existing rate & variants)");
+            }
+            else
+            {
+                syncLogs.add("[DRY-RUN] " + nodeId + ": CREATE (category_id=" + categoryId + ", show_in_storefront=false, no fake/zero price)");
+            }
+            continue;
+        }
+
+        // ---------------------------------------------------------------------
+        // STEP 4C: Build Verified Variant-Level `custom_fields` Using `customfield_id`
+        // ---------------------------------------------------------------------
+        cfList = List();
+        cfMol = Map();
+        cfMol.put("customfield_id", cfApiNameToId.get("cf_molecule"));
+        cfMol.put("value", molecule);
+        cfList.add(cfMol);
+
+        cfDos = Map();
+        cfDos.put("customfield_id", cfApiNameToId.get("cf_dosage_form"));
+        cfDos.put("value", dosageForm);
+        cfList.add(cfDos);
+
+        cfCert = Map();
+        cfCert.put("customfield_id", cfApiNameToId.get("cf_certification"));
+        cfCert.put("value", certification);
+        cfList.add(cfCert);
+
+        cfMoq = Map();
+        cfMoq.put("customfield_id", cfApiNameToId.get("cf_moq"));
+        cfMoq.put("value", moqVal);
+        cfList.add(cfMoq);
+
+        apiHttp = Map();
+
+        if(plannedAction == "UPDATE")
+        {
+            // ----- SAFE UPDATE: Mandatory GET /products/{id} Validation First -----
+            detailHttp = invokeurl
+            [
+                url : commerceBaseUrl + "/products/" + matchedProductId
+                type : GET
+                headers : readHeaders
+                connection : connectionName
+                detailed : true
+            ];
+
+            detailStatus = ifnull(detailHttp.get("responseCode"), 0).toNumber();
+            detailBody = ifnull(detailHttp.get("responseText"), "{}").toMap();
+
+            if(detailStatus != 200 || detailBody.get("code") != 0 || detailBody.get("product") == null)
+            {
+                failedCount = failedCount + 1;
+                syncLogs.add("[FAILED][UPDATE_ABORTED] " + nodeId + " — GET /products/" + matchedProductId + " failed (HTTP " + detailStatus + ", code=" + detailBody.get("code") + "). PUT skipped to prevent partial overwrite.");
+                continue;
+            }
+
+            existingProd = detailBody.get("product");
+            existingVariants = existingProd.get("variants");
+            if(existingVariants == null || existingVariants.size() == 0)
+            {
+                failedCount = failedCount + 1;
+                syncLogs.add("[FAILED][UPDATE_ABORTED] " + nodeId + " — Existing product " + matchedProductId + " returned no variants. PUT skipped.");
+                continue;
+            }
+
+            // Preserve ALL existing product properties & ALL variants; update only target fields
+            updatePayload = Map();
+            updatePayload.put("name", nodeId);
+            updatePayload.put("category_id", categoryId);
+            updatePayload.put("show_in_storefront", false);
+            updatePayload.put("product_short_description", molecule + " (" + dosageForm + ") — " + certification + " | MOQ: " + moqVal + " units");
+
+            if(existingProd.get("url") != null)
+            {
+                updatePayload.put("url", existingProd.get("url"));
+            }
+            if(existingProd.get("variant_type") != null)
+            {
+                updatePayload.put("variant_type", existingProd.get("variant_type"));
+            }
+            if(existingProd.get("is_returnable") != null)
+            {
+                updatePayload.put("is_returnable", existingProd.get("is_returnable"));
+            }
+
+            // Rebuild full variants array so no sibling variants are ever dropped
+            updatedVariants = List();
+            targetVariantUpdated = false;
+
+            for each ev in existingVariants
+            {
+                vCopy = Map();
+                vId = ifnull(ev.get("variant_id"), "").toString();
+                if(vId == "")
+                {
+                    continue;
+                }
+                vCopy.put("variant_id", vId);
+
+                // Preserve existing selling rate (never overwrite with 0 or placeholder)
+                if(ev.get("rate") != null && ev.get("rate").toString() != "")
+                {
+                    vCopy.put("rate", ev.get("rate"));
+                }
+                if(ev.get("sku") != null)
+                {
+                    vCopy.put("sku", ev.get("sku"));
+                }
+                if(ev.get("attribute_option_name1") != null)
+                {
+                    vCopy.put("attribute_option_name1", ev.get("attribute_option_name1"));
+                }
+
+                evSkuUpper = ifnull(ev.get("sku"), "").toString().trim().toUpperCase();
+                if(!targetVariantUpdated && (evSkuUpper == normalizedSku || existingVariants.size() == 1))
+                {
+                    vCopy.put("sku", nodeId);
+                    vCopy.put("custom_fields", cfList);
+                    targetVariantUpdated = true;
+                }
+                else if(ev.get("custom_fields") != null)
+                {
+                    vCopy.put("custom_fields", ev.get("custom_fields"));
+                }
+
+                updatedVariants.add(vCopy);
+            }
+
+            if(!targetVariantUpdated || updatedVariants.size() == 0)
+            {
+                failedCount = failedCount + 1;
+                syncLogs.add("[FAILED][UPDATE_ABORTED] " + nodeId + " — Could not safely match target variant inside product " + matchedProductId + ". PUT skipped.");
+                continue;
+            }
+
+            updatePayload.put("variants", updatedVariants);
+
+            // Raw JSON body via `body:` + `Content-Type: application/json`
+            apiHttp = invokeurl
+            [
+                url : commerceBaseUrl + "/products/" + matchedProductId
+                type : PUT
+                headers : jsonHeaders
+                body : updatePayload.toString()
+                connection : connectionName
+                detailed : true
+            ];
+        }
+        else
+        {
+            // ----- CREATE NEW OFFLINE PRODUCT (no fake or zero price injected) -----
+            createPayload = Map();
+            createPayload.put("name", nodeId);
+            createPayload.put("category_id", categoryId);
+            createPayload.put("show_in_storefront", false);
+            createPayload.put("product_short_description", molecule + " (" + dosageForm + ") — " + certification + " | MOQ: " + moqVal + " units");
+
+            newVariant = Map();
+            newVariant.put("sku", nodeId);
+            newVariant.put("custom_fields", cfList);
+
+            newVariantsList = List();
+            newVariantsList.add(newVariant);
+            createPayload.put("variants", newVariantsList);
+
+            apiHttp = invokeurl
+            [
+                url : commerceBaseUrl + "/products"
+                type : POST
+                headers : jsonHeaders
+                body : createPayload.toString()
+                connection : connectionName
+                detailed : true
+            ];
+        }
+
+        // ---------------------------------------------------------------------
+        // STEP 4D: Validate Commerce API Response
+        // ---------------------------------------------------------------------
+        apiStatus = ifnull(apiHttp.get("responseCode"), 0).toNumber();
+        apiBody = ifnull(apiHttp.get("responseText"), "{}").toMap();
+
+        if(apiStatus == 401 || apiStatus == 403 || apiBody.get("code") == 57)
+        {
+            failedCount = failedCount + 1;
+            syncLogs.add("[FAILED][PERMISSION][" + plannedAction + "] " + nodeId + " — Missing Commerce write scope (HTTP " + apiStatus + "): " + apiBody.get("message"));
+            continue;
+        }
+
+        if((apiStatus != 200 && apiStatus != 201) || apiBody.get("code") != 0 || apiBody.get("product") == null || apiBody.get("product").get("product_id") == null)
+        {
+            failedCount = failedCount + 1;
+            syncLogs.add("[FAILED][COMMERCE][" + plannedAction + "] " + nodeId + " — HTTP " + apiStatus + ", code=" + apiBody.get("code") + ", message=" + apiBody.get("message"));
+            continue;
+        }
+
+        returnedProductId = apiBody.get("product").get("product_id").toString();
+
+        // ---------------------------------------------------------------------
+        // STEP 4E: Documented Creator Record Update + Re-Fetch Persistence Check
+        // ---------------------------------------------------------------------
+        writeBackOk = false;
+        targetCreatorRec = Plant_Registration[ID == rec.ID];
+        if(targetCreatorRec.count() == 1)
+        {
+            targetCreatorRec.Commerce_Product_ID = returnedProductId;
+
+            // Re-fetch from Creator to verify persistence before reporting SYNCED
+            verifyRec = Plant_Registration[ID == rec.ID];
+            if(verifyRec.count() == 1 && ifnull(verifyRec.Commerce_Product_ID, "").toString() == returnedProductId)
+            {
+                writeBackOk = true;
+            }
+        }
+
+        if(writeBackOk)
+        {
+            if(plannedAction == "UPDATE")
+            {
+                updatedCount = updatedCount + 1;
+                syncLogs.add("[SYNCED][UPDATED via " + matchSource + "] " + nodeId + " -> Commerce_Product_ID=" + returnedProductId + " (verified in Creator, offline: show_in_storefront=false)");
+            }
+            else
+            {
+                createdCount = createdCount + 1;
+                syncLogs.add("[SYNCED][CREATED] " + nodeId + " -> Commerce_Product_ID=" + returnedProductId + " (verified in Creator, offline: show_in_storefront=false)");
+            }
+        }
+        else
+        {
+            failedCount = failedCount + 1;
+            syncLogs.add("[FAILED][CREATOR_WRITEBACK] " + nodeId + " — Commerce " + plannedAction + " succeeded (product_id=" + returnedProductId + "), but Creator Commerce_Product_ID persistence verification failed. NOT marked synced.");
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // STEP 5: Final Summary Report
+    // -------------------------------------------------------------------------
+    if(dryRunMode)
+    {
+        info "=== DRY-RUN SUMMARY: Planned=" + plannedCount + " | Blocked/Errors=" + failedCount + " (ZERO mutations executed) ===";
+    }
+    else
+    {
+        info "=== LIVE SYNC SUMMARY: Created=" + createdCount + " | Updated=" + updatedCount + " | Failed=" + failedCount + " ===";
+    }
+
+    for each logLine in syncLogs
+    {
+        info logLine;
+    }
+}

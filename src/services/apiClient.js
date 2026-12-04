@@ -1,8 +1,13 @@
 /**
  * Shared HTTP client for JollyRx frontend services.
- * All requests go to our server-side API (/api/*) so Zoho credentials and
- * confidential plant records never touch browser code or public responses.
+ * Uses VITE_API_BASE_URL in split frontend/backend deployments (e.g. Vercel + Render),
+ * or relative `/api/*` paths when served via Vite dev proxy or same-origin Express.
+ * Never place Zoho secrets in VITE_* variables.
  */
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '')
+  .trim()
+  .replace(/\/+$/, '');
 
 const ADMIN_TOKEN_KEY = 'jollyrx_admin_session_token';
 
@@ -44,9 +49,13 @@ export async function apiRequest(path, options = {}) {
     }
   }
 
+  const url = path.startsWith('http://') || path.startsWith('https://')
+    ? path
+    : `${API_BASE_URL}${path}`;
+
   let response;
   try {
-    response = await fetch(path, {
+    response = await fetch(url, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
